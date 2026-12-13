@@ -1,5 +1,9 @@
 <script>
-document.documentElement.setAttribute('data-theme', 'light');
-var meta = document.querySelector('meta[name="theme-color"]');
-if (meta) meta.setAttribute('content', '#2563eb');
+(function() {
+  var theme = localStorage.getItem('theme') || 'light';
+  document.documentElement.setAttribute('data-theme', theme);
+  document.body.classList.add('theme-' + theme);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b1120' : '#2563eb');
+})();
 </script>
