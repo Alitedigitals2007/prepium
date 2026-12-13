@@ -5441,7 +5441,6 @@ async function cerebrasPrompt(prompt, jsonMode, maxTokens, noClean) {
         temperature: jsonMode ? 0.15 : 0.25,
         max_tokens: maxTokens,
         stream: false,
-        ...(jsonMode ? { response_format: { type: 'json_object' } } : {})
       };
       const res = await fetch('https://api.cerebras.ai/v1/chat/completions', {
         method: 'POST',
@@ -5471,7 +5470,6 @@ async function groqPrompt(prompt, jsonMode, smart, maxTokens, noClean) {
         temperature: jsonMode ? 0.15 : 0.3,
         max_tokens: maxTokens,
         stream: false,
-        ...(jsonMode ? { response_format: { type: 'json_object' } } : {})
       };
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
@@ -5532,6 +5530,42 @@ async function groqStream(prompt, onChunk) {
   return false;
 }
 
+
+// Free no-key fallback provider (Pollinations) so AI Study keeps working
+// even when no paid API keys are configured in the environment. The free
+// tier allows roughly one reply per 45s per IP, so retry with backoff.
+async function pollinationsPrompt(prompt, jsonMode, maxTokens, noClean) {
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const res = await fetch('https://text.pollinations.ai/openai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'openai',
+          messages: [{ role: 'user', content: prompt }],
+          temperature: jsonMode ? 0.15 : 0.3,
+          max_tokens: maxTokens || 4000,
+          stream: false,
+          }),
+        signal: AbortSignal.timeout(60000)
+      });
+      if (res.status === 402 || res.status === 429) {
+        await sleep(Math.min(5000 * Math.pow(2, attempt), 30000) + (attempt === 0 ? 10000 : 0));
+        continue;
+      }
+      if (!res.ok) return { text: '', provider: 'pollinations-failed' };
+      const data = await res.json();
+      const raw = data.choices?.[0]?.message?.content;
+      if (raw) return { text: jsonMode ? raw : (noClean ? raw : cleanLatex(raw)), provider: 'pollinations' };
+      return { text: '', provider: 'pollinations-empty' };
+    } catch (_) {
+      if (attempt < 3) { await sleep(3000); continue; }
+    }
+  }
+  return { text: '', provider: 'pollinations-failed' };
+}
+
 async function openRouterPrompt(prompt, jsonMode, maxTokens, noClean) {
   maxTokens = maxTokens || 4000;
   noClean = noClean || false;
@@ -5560,6 +5594,8 @@ async function openRouterPrompt(prompt, jsonMode, maxTokens, noClean) {
       } catch (_) { continue; }
     }
   }
+  const free = await pollinationsPrompt(prompt, jsonMode, maxTokens, noClean);
+  if (free.text) return free;
   return { text: 'AI error: all providers failed', provider: 'none' };
 }
 
@@ -6693,7 +6729,7 @@ app.post('/api/study/quiz/generate', isAuth, requirePaid, rateLimit(12, 60000), 
         explanation: cleanLatex(normExp)
       };
     }).filter(function(q) { return q.question; });
-    const attempt = await pool.query("INSERT INTO study_quiz_attempts (user_id, course_id, subtopic_id, question_type, question_count, time_limit, status) VALUES ($1, $2, $3, $4, $5, $6, 'in_progress') RETURNING *", [uid, courseId || 0, subtopicId || 0, questionType || 'multiple_choice', questions.length, timeLimit || 0]);
+    const attempt = await pool.query("INSERT INTO study_quiz_attempts (user_id, course_id, subtopic_id, question_type, question_count, time_limit, status) VALUES ($1, $2, $3, $4, $5, $6, 'in_progress') RETURNING *", [uid, parseInt(courseId, 10) > 0 ? parseInt(courseId, 10) : null, parseInt(subtopicId, 10) > 0 ? parseInt(subtopicId, 10) : null, questionType || 'multiple_choice', questions.length, timeLimit || 0]);
     const attemptId = attempt.rows[0].id;
     for (let i = 0; i < questions.length; i++) {
       const q = questions[i];

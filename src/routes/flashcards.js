@@ -92,12 +92,17 @@ router.post('/flashcard-decks/:id/generate', isAuth, rateLimit(12, 60000), async
             materials = mats.rows;
         }
 
-        if (materials.length === 0) return res.status(400).json({ error: 'No source materials available' });
-
         let context = '';
-        for (const mat of materials) {
-            const chunks = await pool.query('SELECT content FROM document_chunks WHERE material_id = $1 ORDER BY chunk_index LIMIT 30', [mat.id]);
-            context += chunks.rows.map(c => c.content).join('\n\n');
+        if (materials.length === 0) {
+            // Fall back to topic-based generation when no source material is ready.
+            const topic = String(req.body.topic || deck.rows[0].name || '').trim();
+            if (!topic) return res.status(400).json({ error: 'No source materials available. Upload a material or provide a topic.' });
+            context = 'Generate flashcards covering the topic: ' + topic;
+        } else {
+            for (const mat of materials) {
+                const chunks = await pool.query('SELECT content FROM document_chunks WHERE material_id = $1 ORDER BY chunk_index LIMIT 30', [mat.id]);
+                context += chunks.rows.map(c => c.content).join('\n\n');
+            }
         }
 
         const targetCount = Math.min(count || 20, 50);
@@ -121,10 +126,15 @@ Return JSON array:
 
         let cards = [];
         try {
-            cards = JSON.parse(aiRes.text.trim());
+            const parsed = JSON.parse(aiRes.text.trim());
+            if (Array.isArray(parsed)) cards = parsed;
+            else if (parsed && typeof parsed === 'object') {
+                cards = parsed.items || parsed.cards || parsed.flashcards || Object.values(parsed).find(v => Array.isArray(v)) || [];
+            }
         } catch {
             return res.json({ success: false, error: 'Invalid AI response format' });
         }
+        if (!Array.isArray(cards) || cards.length === 0) return res.json({ success: false, error: 'AI returned no flashcards. Please try again.' });
 
         const results = [];
         for (const card of cards.slice(0, targetCount)) {
@@ -148,7 +158,9 @@ router.post('/flashcards/review', isAuth, async (req, res) => {
         const card = await pool.query('SELECT f.*, d.id as deck_id FROM flashcards f JOIN flashcard_decks d ON f.deck_id = d.id WHERE f.id = $1 AND f.user_id = $2', [flashcard_id, req.session.user.id]);
         if (!card.rows[0]) return res.status(404).json({ error: 'Card not found' });
 
-        let { ease_factor = 2.5, interval_days = 0, lapses = 0 } = card.rows[0];
+        let ease_factor = card.rows[0].ease_factor == null ? 2.5 : parseFloat(card.rows[0].ease_factor);
+        let interval_days = card.rows[0].interval_days || 0;
+        let lapses = card.rows[0].lapses || 0;
 
         if (rating === 0) {
             interval_days = 0;
@@ -196,14 +208,13 @@ router.get('/flashcards/due', isAuth, async (req, res) => {
     try {
         const { deck_id, limit } = req.query;
         let query = `
-            SELECT f.*, fr.next_review_at, fr.interval_days, fr.ease_factor
+            SELECT f.*
             FROM flashcards f
-            JOIN flashcard_reviews fr ON f.id = fr.flashcard_id
-            WHERE f.user_id = $1 AND fr.next_review_at <= NOW()
+            WHERE f.user_id = $1 AND (f.next_review_at IS NULL OR f.next_review_at <= NOW())
         `;
         const params = [req.session.user.id];
         if (deck_id) { params.push(deck_id); query += ` AND f.deck_id = $${params.length}`; }
-        query += ` ORDER BY fr.next_review_at ASC LIMIT ${parseInt(limit) || 20}`;
+        query += ` ORDER BY f.next_review_at ASC NULLS FIRST, f.created_at ASC LIMIT ${parseInt(limit) || 20}`;
 
         const due = await pool.query(query, params);
         res.json({ due: due.rows });

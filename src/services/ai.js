@@ -83,6 +83,39 @@ async function openRouterPrompt(prompt, jsonMode = false, maxTokens = 4000) {
     return { text: 'AI error: All OpenRouter models failed', provider: 'openrouter' };
 }
 
+
+async function pollinationsPrompt(prompt, jsonMode = false, maxTokens = 4000) {
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+    for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+            const res = await fetch('https://text.pollinations.ai/openai', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    model: 'openai',
+                    messages: [{ role: 'user', content: prompt }],
+                    temperature: jsonMode ? 0.1 : 0.3,
+                    max_tokens: maxTokens,
+                    stream: false,
+                            }),
+                signal: AbortSignal.timeout(60000)
+            });
+            if (res.status === 402 || res.status === 429) {
+                await sleep(Math.min(5000 * Math.pow(2, attempt), 30000) + (attempt === 0 ? 10000 : 0));
+                continue;
+            }
+            if (!res.ok) return { text: '', provider: 'pollinations' };
+            const data = await res.json();
+            const raw = data.choices?.[0]?.message?.content;
+            if (raw) return { text: raw, provider: 'pollinations' };
+            return { text: '', provider: 'pollinations' };
+        } catch (_) {
+            if (attempt < 3) { await sleep(3000); continue; }
+        }
+    }
+    return { text: '', provider: 'pollinations' };
+}
+
 async function studyPromptJSON(prompt) {
     const fast = await groqPrompt(prompt, true, false, 4000);
     if (fast.text && !fast.text.startsWith('AI error')) return fast;
@@ -93,7 +126,10 @@ async function studyPromptJSON(prompt) {
     const cerebras = await cerebrasPrompt(prompt, true, 4000);
     if (cerebras.text && !cerebras.text.startsWith('AI error')) return cerebras;
 
-    return await openRouterPrompt(prompt, true, 4000);
+    const or = await openRouterPrompt(prompt, true, 4000);
+    if (or.text && !or.text.startsWith('AI error')) return or;
+
+    return await pollinationsPrompt(prompt, true, 4000);
 }
 
 async function studyPromptText(prompt, maxTokens = 4000) {
@@ -103,7 +139,10 @@ async function studyPromptText(prompt, maxTokens = 4000) {
     const smart = await groqPrompt(prompt, false, true, maxTokens);
     if (smart.text && !smart.text.startsWith('AI error')) return smart;
 
-    return await openRouterPrompt(prompt, false, maxTokens);
+    const or = await openRouterPrompt(prompt, false, maxTokens);
+    if (or.text && !or.text.startsWith('AI error')) return or;
+
+    return await pollinationsPrompt(prompt, false, maxTokens);
 }
 
 module.exports = {
@@ -111,5 +150,6 @@ module.exports = {
     cerebrasPrompt,
     openRouterPrompt,
     studyPromptJSON,
-    studyPromptText
+    studyPromptText,
+    pollinationsPrompt
 };
