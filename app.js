@@ -5906,6 +5906,220 @@ app.get('/study/quiz/:attemptId', isAuth, requirePaid, async (req, res) => {
 // Legacy course-specific flashcards URL now points at the deck hub
 app.get('/study/flashcards/:courseId', isAuth, (req, res) => res.redirect('/study/flashcards'));
 
+
+
+// Teaching mode helpers
+function teachModeLabel(mode) {
+  const labels = {
+    explain: 'Explain',
+    socratic: 'Socratic',
+    worked: 'Worked Example',
+    simplify: 'Simplify',
+    analogies: 'Analogies',
+    mnemonics: 'Mnemonics',
+    quiz: 'Quick Quiz'
+  };
+  return labels[mode] || 'Explain';
+}
+
+function teachModeDesc(mode) {
+  const descs = {
+    explain: 'Standard detailed explanation with key concepts and examples',
+    socratic: 'Guided discovery through targeted questions',
+    worked: 'Step-by-step solution to a typical problem',
+    simplify: 'Explained simply, like you are 5 years old (ELI5)',
+    analogies: 'Connect concepts to familiar real-world analogies',
+    mnemonics: 'Memory techniques and recall aids',
+    quiz: 'Quick practice questions to test understanding'
+  };
+  return descs[mode] || '';
+}
+
+function teachModes() {
+  return [
+    { key: 'explain', label: 'Explain', icon: 'fa-lightbulb', desc: 'Standard explanation' },
+    { key: 'socratic', label: 'Socratic', icon: 'fa-question-circle', desc: 'Guided questions' },
+    { key: 'worked', label: 'Worked Example', icon: 'fa-pencil-ruler', desc: 'Step-by-step solution' },
+    { key: 'simplify', label: 'Simplify', icon: 'fa-magic', desc: 'ELI5 explanation' },
+    { key: 'analogies', label: 'Analogies', icon: 'fa-project-diagram', desc: 'Real-world comparisons' },
+    { key: 'mnemonics', label: 'Mnemonics', icon: 'fa-brain', desc: 'Memory aids' },
+    { key: 'quiz', label: 'Quick Quiz', icon: 'fa-circle-question', desc: 'Practice questions' }
+  ];
+}
+
+// Teaching Modes for Subtopic (must come before /study/subtopic/:id)
+app.get('/study/subtopic/:id/teach/:mode', isAuth, async (req, res) => {
+  try {
+    const uid = req.session.user.id;
+    const subtopicId = parseInt(req.params.id, 10);
+    const teachMode = req.params.mode;
+
+    const validModes = ['explain', 'socratic', 'worked', 'simplify', 'analogies', 'mnemonics', 'quiz'];
+    if (!validModes.includes(teachMode)) return res.status(404).send('Invalid teaching mode');
+
+    const subtopicRes = await pool.query('SELECT s.*, c.id as course_id, c.course_name as course_title FROM study_subtopics s JOIN study_courses c ON c.id = s.course_id WHERE s.id = $1 AND c.user_id = $2', [subtopicId, uid]);
+    if (!subtopicRes.rows[0]) return res.status(404).send('Subtopic not found');
+
+    const subtopic = subtopicRes.rows[0];
+    const course = { id: subtopic.course_id, title: subtopic.course_title };
+
+    // Get adjacent subtopics
+    const [prevRes, nextRes] = await Promise.all([
+      pool.query('SELECT id, title FROM study_subtopics WHERE course_id = $1 AND id < $2 ORDER BY id DESC LIMIT 1', [subtopic.course_id, subtopicId]),
+      pool.query('SELECT id, title FROM study_subtopics WHERE course_id = $1 AND id > $2 ORDER BY id ASC LIMIT 1', [subtopic.course_id, subtopicId])
+    ]);
+
+    // For now, pass empty content - will be generated via API
+    res.render('study-subtopic-teach', {
+      user: req.session.user,
+      subtopic,
+      course,
+      teachMode,
+      teachModes: teachModes(),
+      prevSubtopic: prevRes.rows[0] || null,
+      nextSubtopic: nextRes.rows[0] || null,
+      content: null,
+      socraticSteps: [],
+      workedExample: null,
+      simpleExplanation: null,
+      simpleAnalogy: null,
+      analogies: [],
+      mnemonics: [],
+      quizQuestions: [],
+      teachModeLabel,
+      teachModeDesc,
+      seo: {
+        title: subtopic.title + ' — ' + teachModeLabel(teachMode) + ' | AI Tutor',
+        description: 'Your Academic CBT Practice Platform — master exams with AI-powered study tools, quizzes, and personalized learning.',
+        url: 'https://theprepium.vercel.app' + req.originalUrl,
+        image: '/images/og-image.svg',
+        type: 'website',
+        robots: 'index,follow'
+      }
+    });
+  } catch (err) { pageError(res, err); }
+});
+
+
+// Global search suggest API
+app.get('/api/search/suggest', isAuth, async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    if (q.length < 1) return res.json({ results: [] });
+    const pattern = '%' + q.toLowerCase() + '%';
+    const results = [];
+    const push = (row, url, icon, category) => {
+      const title = row.title || row.course_name || row.subtopic_name || row.fullname || row.name || row.goal || row.exam_title || row.title;
+      if (title && String(title).toLowerCase().includes(q.toLowerCase())) {
+        results.push({ title: String(title), url, icon, category });
+      }
+    };
+    try {
+      const r1 = await pool.query("SELECT id, course_name AS title FROM study_courses WHERE course_name ILIKE $1 LIMIT 5", [pattern]);
+      r1.rows.forEach(r => push(r, '/study?course=' + r.id, 'fa-book', 'Courses'));
+    } catch (e) {}
+    try {
+      const r2 = await pool.query("SELECT id, subtopic_name AS title FROM study_subtopics WHERE subtopic_name ILIKE $1 LIMIT 5", [pattern]);
+      r2.rows.forEach(r => push(r, '/study/subtopic/' + r.id, 'fa-layer-group', 'Subtopics'));
+    } catch (e) {}
+    try {
+      const r3 = await pool.query("SELECT id, fullname AS title FROM users WHERE (fullname ILIKE $1 OR email ILIKE $1) LIMIT 5", [pattern]);
+      r3.rows.forEach(r => push(r, '/settings/profile', 'fa-user', 'People'));
+    } catch (e) {}
+    try {
+      const r4 = await pool.query("SELECT id, title FROM materials WHERE title ILIKE $1 LIMIT 5", [pattern]);
+      r4.rows.forEach(r => push(r, '/materials', 'fa-file-alt', 'Materials'));
+    } catch (e) {}
+    try {
+      const r5 = await pool.query("SELECT id, title FROM quizzes WHERE title ILIKE $1 LIMIT 5", [pattern]);
+      r5.rows.forEach(r => push(r, '/study/quizzes', 'fa-list-check', 'Quizzes'));
+    } catch (e) {}
+    try {
+      const r6 = await pool.query("SELECT id, name AS title FROM flashcard_decks WHERE name ILIKE $1 LIMIT 5", [pattern]);
+      r6.rows.forEach(r => push(r, '/study/flashcards', 'fa-layer-group', 'Flashcard decks'));
+    } catch (e) {}
+    try {
+      const r7 = await pool.query("SELECT id, title FROM library_items WHERE title ILIKE $1 LIMIT 5", [pattern]);
+      r7.rows.forEach(r => push(r, '/library/personal', 'fa-book-open', 'Library'));
+    } catch (e) {}
+    try {
+      const r8 = await pool.query("SELECT id, title FROM deadlines WHERE title ILIKE $1 LIMIT 5", [pattern]);
+      r8.rows.forEach(r => push(r, '/deadlines', 'fa-calendar-check', 'Deadlines'));
+    } catch (e) {}
+    try {
+      const r9 = await pool.query("SELECT id, goal AS title FROM personal_goals WHERE goal ILIKE $1 LIMIT 5", [pattern]);
+      r9.rows.forEach(r => push(r, '/daily-task', 'fa-bullseye', 'Goals'));
+    } catch (e) {}
+    try {
+      const r10 = await pool.query("SELECT id, exam_title AS title FROM exam_prep_plans WHERE exam_title ILIKE $1 LIMIT 5", [pattern]);
+      r10.rows.forEach(r => push(r, '/exam-prep', 'fa-file-alt', 'Exam prep plans'));
+    } catch (e) {}
+    res.json({ results: results.slice(0, 8) });
+  } catch (err) {
+    res.status(500).json({ error: 'Search failed' });
+  }
+});
+
+// Teaching API
+app.post('/api/teach/:mode', isAuth, async (req, res) => {
+  try {
+    const mode = req.params.mode;
+    const { subtopicId, courseId, action, ...data } = req.body;
+
+    // Validate subtopic belongs to user
+    const subtopicRes = await pool.query('SELECT s.*, c.id as course_id FROM study_subtopics s JOIN study_courses c ON c.id = s.course_id WHERE s.id = $1 AND c.user_id = $2', [subtopicId, req.session.user.id]);
+    if (!subtopicRes.rows[0]) return res.status(404).json({ success: false, error: 'Subtopic not found' });
+
+    // Mock AI generation - in production, call actual AI service
+    let result = { success: true };
+    if (mode === 'explain') {
+      result.content = '<p>This is a generated explanation for the subtopic. In production, this would call the AI service with the subtopic content and user context.</p><h4>Key Concepts</h4><ul><li>Concept 1</li><li>Concept 2</li><li>Concept 3</li></ul><h4>Examples</h4><p>Example 1: ...</p><p>Example 2: ...</p>';
+    } else if (mode === 'socratic') {
+      if (action === 'generate') {
+        result.socraticSteps = [
+          { question: 'What do you already know about this topic?', answered: false },
+          { question: 'Can you identify the main concept?', answered: false },
+          { question: 'How would you apply this in practice?', answered: false }
+        ];
+      } else if (action === 'answer') {
+        result.success = true;
+        result.feedback = 'Good thinking! Let me guide you further...';
+        result.nextQuestion = 'What happens if we change this variable?';
+      }
+    } else if (mode === 'worked') {
+      result.workedExample = {
+        problem: 'Solve for x: 2x + 5 = 15',
+        steps: [
+          { title: 'Isolate the variable term', content: 'Subtract 5 from both sides: 2x = 10', formula: '2x + 5 - 5 = 15 - 5' },
+          { title: 'Solve for x', content: 'Divide both sides by 2: x = 5', formula: '2x / 2 = 10 / 2' }
+        ],
+        answer: 'x = 5'
+      };
+    } else if (mode === 'simplify') {
+      result.simpleExplanation = 'Think of it as a recipe. The ingredients are your inputs, the steps are the process, and the final dish is the output.';
+      result.simpleAnalogy = 'It is like making a sandwich - you put ingredients together in a specific way to get the result you want.';
+    } else if (mode === 'analogies') {
+      result.analogies = [
+        { concept: 'Variables', analogy: 'Like labeled boxes where you store things', domain: 'Programming', explanation: 'Each box has a name (variable name) and holds a value' },
+        { concept: 'Functions', analogy: 'Like a vending machine - you put in money (input) and get a snack (output)', domain: 'Math/Programming', explanation: 'Same input always gives same output' }
+      ];
+    } else if (mode === 'mnemonics') {
+      result.mnemonics = [
+        { type: 'Acronym', technique: 'First letters', content: 'PEMDAS: Parentheses, Exponents, Multiplication, Division, Addition, Subtraction', explanation: 'Order of operations in math' },
+        { type: 'Rhyme', technique: 'Rhyming phrase', content: 'I before E, except after C', explanation: 'Spelling rule for ie/ei' }
+      ];
+    } else if (mode === 'quiz') {
+      result.quizQuestions = [
+        { stem: 'What is the main concept of this topic?', options: [{ text: 'Concept A', is_correct: true }, { text: 'Concept B' }, { text: 'Concept C' }, { text: 'Concept D' }] },
+        { stem: 'Which of the following is an example?', options: [{ text: 'Example 1' }, { text: 'Example 2', is_correct: true }, { text: 'Example 3' }, { text: 'Example 4' }] },
+        { stem: 'What would happen if...?', options: [{ text: 'Outcome A' }, { text: 'Outcome B', is_correct: true }, { text: 'Outcome C' }, { text: 'Outcome D' }] }
+      ];
+    }
+    res.json(result);
+  } catch (err) { pageError(res, err); }
+});
+
+
 // Subtopic Page
 app.get('/study/subtopic/:id', isAuth, requirePaid, async (req, res) => {
   try {

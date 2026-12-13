@@ -1,0 +1,362 @@
+<%- include('partials/head', { title: 'Prepium — Home', user }) %>
+<body class="page-home">
+  <%- include('partials/sidebar', { user, active: 'home' }) %>
+  <%- include('partials/mobile-nav', { user, active: 'home' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <i class="fas fa-home" aria-hidden="true"></i> <span id="greeting">Good morning</span>, <%= user.fullname?.split(' ')[0] || 'Student' %>
+        </h1>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-ghost" id="searchGlobalBtn" aria-label="Global Search">
+          <i class="fas fa-search"></i>
+        </button>
+        <a href="/settings/notifications" class="btn btn-ghost notification-bell" aria-label="Notifications">
+          <i class="fas fa-bell"></i>
+          <% if (typeof unreadNotifs !== 'undefined' && unreadNotifs > 0) { %>
+            <span class="notification-badge"><%= unreadNotifs > 99 ? '99+' : unreadNotifs %></span>
+          <% } %>
+        </a>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <!-- Hero / Greeting Card -->
+      <section class="hero-card" aria-labelledby="hero-title">
+        <div class="hero-content">
+          <h2 id="hero-title"><%= greeting %>, <%= user.fullname?.split(' ')[0] || 'Student' %> 👋</h2>
+          <p class="hero-sub">Your personalized academic command center. Pick up where you left off or start something new.</p>
+        </div>
+        <div class="hero-stats">
+          <div class="stat-item">
+            <span class="stat-value"><%= streak || 0 %></span>
+            <span class="stat-label">Day Streak</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value"><%= studySessions || 0 %></span>
+            <span class="stat-label">Study Sessions</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value"><%= quizCount || 0 %></span>
+            <span class="stat-label">Quizzes Taken</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value"><%= avgScore || 0 %>%</span>
+            <span class="stat-label">Avg Score</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Next Action Card -->
+      <% if (nextAction) { %>
+      <section class="next-action-card" aria-labelledby="next-action-title">
+        <div class="next-action-icon">
+          <i class="fas <%= nextAction.icon %>" aria-hidden="true"></i>
+        </div>
+        <div class="next-action-content">
+          <h3 id="next-action-title"><%= nextAction.title %></h3>
+          <p class="next-action-sub"><%= nextAction.sub %></p>
+        </div>
+        <a href="<%= nextAction.href %>" class="btn btn-primary next-action-cta">
+          <%= nextAction.cta %> <i class="fas fa-arrow-right" aria-hidden="true"></i>
+        </a>
+      </section>
+      <% } %>
+
+      <!-- Upcoming Deadlines -->
+      <% if (upcomingDeadlinesList && upcomingDeadlinesList.length > 0) { %>
+      <section class="section-card" aria-labelledby="deadlines-title">
+        <header class="section-header">
+          <h3 id="deadlines-title"><i class="fas fa-hourglass-half" aria-hidden="true"></i> Upcoming Deadlines</h3>
+          <a href="/deadlines" class="section-link">View All <i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+        </header>
+        <ul class="deadline-list">
+          <% upcomingDeadlinesList.slice(0, 4).forEach(d => { %>
+            <li class="deadline-item">
+              <div class="deadline-info">
+                <strong><%= d.title %></strong>
+                <span class="deadline-date">
+                  <i class="fas fa-calendar" aria-hidden="true"></i>
+                  <%= new Date(d.due_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) %>
+                  <% if (d.due_time) { %> at <%= d.due_time %><% } %>
+                </span>
+              </div>
+              <span class="deadline-days <%= d.days_left <= 1 ? 'urgent' : '' %>">
+                <% if (d.days_left <= 0) { %> Today <% } else if (d.days_left === 1) { %> Tomorrow <% } else { %> In <%= d.days_left %> days <% } %>
+              </span>
+            </li>
+          <% }) %>
+        </ul>
+      </section>
+      <% } %>
+
+      <!-- Today's Reading Plan -->
+      <% if (todayPlan && todayPlan.length > 0) { %>
+      <section class="section-card" aria-labelledby="plan-title">
+        <header class="section-header">
+          <h3 id="plan-title"><i class="fas fa-book-open" aria-hidden="true"></i> Today's Reading Plan (<%= todayName %>)</h3>
+          <a href="/reading-timetable" class="section-link">View All <i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+        </header>
+        <ul class="plan-list">
+          <% todayPlan.slice(0, 4).forEach(p => { %>
+            <li class="plan-item">
+              <span class="plan-time">
+                <i class="fas fa-clock" aria-hidden="true"></i>
+                <%= new Date('1970-01-01T' + p.start_time + 'Z').toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) %>
+                -
+                <%= new Date('1970-01-01T' + p.end_time + 'Z').toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) %>
+              </span>
+              <span class="plan-course"><%= p.course %></span>
+            </li>
+          <% }) %>
+        </ul>
+      </section>
+      <% } %>
+
+      <!-- Quick Actions / App Tray -->
+      <section class="section-card" aria-labelledby="quick-actions-title">
+        <header class="section-header">
+          <h3 id="quick-actions-title"><i class="fas fa-th-large" aria-hidden="true"></i> Quick Actions</h3>
+        </header>
+        <div class="app-tray" role="list" aria-label="Quick actions">
+          <a href="/study" class="app-tray-item" role="listitem" data-name="Study Hub">
+            <div class="app-icon c-grad"><i class="fas fa-graduation-cap"></i></div>
+            <span class="app-label">Study Hub</span>
+            <span class="app-badge"><%= studySessions || 0 %> sessions</span>
+          </a>
+          <a href="/library" class="app-tray-item" role="listitem" data-name="Course Library">
+            <div class="app-icon c-blue"><i class="fas fa-building-columns"></i></div>
+            <span class="app-label">Course Library</span>
+            <span class="app-badge">Browse</span>
+          </a>
+          <a href="/study/quizzes" class="app-tray-item" role="listitem" data-name="Quizzes & CBT">
+            <div class="app-icon c-purple"><i class="fas fa-circle-question"></i></div>
+            <span class="app-label">Quizzes & CBT</span>
+            <span class="app-badge"><%= quizCount || 0 %> taken</span>
+          </a>
+          <a href="/study/flashcards" class="app-tray-item" role="listitem" data-name="Flashcards">
+            <div class="app-icon c-pink"><i class="fas fa-clone"></i></div>
+            <span class="app-label">Flashcards</span>
+            <span class="app-badge"><%= flashcardCount || 0 %> cards</span>
+          </a>
+          <a href="/cgpa" class="app-tray-item" role="listitem" data-name="CGPA Tracker">
+            <div class="app-icon c-green"><i class="fas fa-chart-line"></i></div>
+            <span class="app-label">CGPA Tracker</span>
+            <span class="app-badge">Track</span>
+          </a>
+          <a href="/timetable" class="app-tray-item" role="listitem" data-name="Timetable">
+            <div class="app-icon c-amber"><i class="fas fa-calendar-alt"></i></div>
+            <span class="app-label">Timetable</span>
+            <span class="app-badge">View</span>
+          </a>
+          <a href="/reading-timetable" class="app-tray-item" role="listitem" data-name="Reading Plan">
+            <div class="app-icon c-teal"><i class="fas fa-book-dropped"></i></div>
+            <span class="app-label">Reading Plan</span>
+            <span class="app-badge"><%= todayPlan?.length || 0 %> today</span>
+          </a>
+          <a href="/deadlines" class="app-tray-item" role="listitem" data-name="Deadlines">
+            <div class="app-icon c-red"><i class="fas fa-flag"></i></div>
+            <span class="app-label">Deadlines</span>
+            <span class="app-badge"><%= upcomingDeadlinesList?.length || 0 %> pending</span>
+          </a>
+          <a href="/daily-task" class="app-tray-item" role="listitem" data-name="Daily Task">
+            <div class="app-icon c-grad"><i class="fas fa-tasks"></i></div>
+            <span class="app-label">Daily Task</span>
+            <span class="app-badge"><%= pendingTasks || 0 %> pending</span>
+          </a>
+          <a href="/study/flashcards" class="app-tray-item" role="listitem" data-name="Flashcards">
+            <div class="app-icon c-pink"><i class="fas fa-brain"></i></div>
+            <span class="app-label">Spaced Repetition</span>
+            <span class="app-badge"><%= flashcardCount || 0 %> cards</span>
+          </a>
+          <a href="/insights" class="app-tray-item" role="listitem" data-name="Academic Insights">
+            <div class="app-icon c-indigo"><i class="fas fa-brain"></i></div>
+            <span class="app-label">Insights</span>
+            <span class="app-badge">Analyze</span>
+          </a>
+          <a href="/opportunities" class="app-tray-item" role="listitem" data-name="Opportunities">
+            <div class="app-icon c-orange"><i class="fas fa-briefcase"></i></div>
+            <span class="app-label">Opportunities</span>
+            <span class="app-badge">Explore</span>
+          </a>
+          <a href="/xsp" class="app-tray-item" role="listitem" data-name="XSP Rewards">
+            <div class="app-icon c-gold"><i class="fas fa-star"></i></div>
+            <span class="app-label">XSP Rewards</span>
+            <span class="app-badge">Earn</span>
+          </a>
+          <a href="/chat" class="app-tray-item" role="listitem" data-name="Community">
+            <div class="app-icon c-cyan"><i class="fas fa-comments"></i></div>
+            <span class="app-label">Community</span>
+            <span class="app-badge">Chat</span>
+          </a>
+          <a href="/skills" class="app-tray-item" role="listitem" data-name="Skills Centre">
+            <div class="app-icon c-lime"><i class="fas fa-seedling"></i></div>
+            <span class="app-label">Skills Centre</span>
+            <span class="app-badge">Grow</span>
+          </a>
+          <a href="/settings" class="app-tray-item" role="listitem" data-name="Settings">
+            <div class="app-icon c-slate"><i class="fas fa-cog"></i></div>
+            <span class="app-label">Settings</span>
+            <span class="app-badge">Configure</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Weak Subjects / Focus Areas -->
+      <% if (weakSubjects && weakSubjects.length > 0) { %>
+      <section class="section-card" aria-labelledby="focus-title">
+        <header class="section-header">
+          <h3 id="focus-title"><i class="fas fa-bullseye" aria-hidden="true"></i> Focus Areas</h3>
+        </header>
+        <ul class="focus-list">
+          <% weakSubjects.forEach(w => { %>
+            <li class="focus-item">
+              <div class="focus-info">
+                <strong><%= w.subject %></strong>
+                <span class="focus-stats"><%= w.attempts %> attempts · <%= w.avg_pct %>% avg</span>
+              </div>
+              <a href="/study" class="btn btn-sm btn-outline">Practise</a>
+            </li>
+          <% }) %>
+        </ul>
+      </section>
+      <% } %>
+
+      <!-- Recent Activity / History -->
+      <% if (history && history.length > 0) { %>
+      <section class="section-card" aria-labelledby="recent-title">
+        <header class="section-header">
+          <h3 id="recent-title"><i class="fas fa-history" aria-hidden="true"></i> Recent Activity</h3>
+          <a href="/history" class="section-link">View All <i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+        </header>
+        <ul class="activity-list">
+          <% history.slice(0, 5).forEach(h => { %>
+            <li class="activity-item">
+              <div class="activity-icon">
+                <i class="fas fa-<%= h.subject?.toLowerCase().includes('quiz') ? 'circle-question' : h.subject?.toLowerCase().includes('study') ? 'book' : 'trophy' %>" aria-hidden="true"></i>
+              </div>
+              <div class="activity-info">
+                <strong><%= h.subject || 'Activity' %></strong>
+                <span class="activity-meta"><%= h.time || h.date_taken || '' %></span>
+              </div>
+              <span class="activity-score"><%= h.score ? h.score + '/' + (h.total_questions || '') : '' %></span>
+            </li>
+          <% }) %>
+        </ul>
+      </section>
+      <% } %>
+
+      <!-- New User Onboarding -->
+      <% if (isNewUser) { %>
+      <section class="onboarding-card" aria-labelledby="welcome-title">
+        <div class="onboarding-content">
+          <h3 id="welcome-title"><i class="fas fa-rocket" aria-hidden="true"></i> Welcome to Prepium!</h3>
+          <p>Let's get you set up for success. Here are some things to try:</p>
+          <ul class="onboarding-steps">
+            <li><a href="/study"><i class="fas fa-plus" aria-hidden="true"></i> Add your first course</a></li>
+            <li><a href="/timetable"><i class="fas fa-calendar-plus" aria-hidden="true"></i> Build your timetable</a></li>
+            <li><a href="/materials"><i class="fas fa-upload" aria-hidden="true"></i> Upload lecture materials</a></li>
+            <li><a href="/study/quizzes"><i class="fas fa-circle-question" aria-hidden="true"></i> Generate a practice quiz</a></li>
+          </ul>
+        </div>
+      </section>
+      <% } %>
+    </div>
+  </main>
+
+  <!-- Global Search Modal -->
+  <div class="modal" id="globalSearchModal" role="dialog" aria-labelledby="globalSearchTitle" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h2 id="globalSearchTitle">Search Prepium</h2>
+        <button class="modal-close" aria-label="Close search">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form class="global-search-form" action="/search" method="GET">
+          <div class="form-group">
+            <label for="globalSearchInput" class="visually-hidden">Search courses, materials, quizzes, notes...</label>
+            <input type="search" id="globalSearchInput" name="q" placeholder="Search courses, materials, quizzes, notes, people..." autocomplete="off" autofocus>
+            <i class="fas fa-search search-icon" aria-hidden="true"></i>
+          </div>
+        </form>
+        <div class="search-suggestions" id="searchSuggestions" aria-live="polite">
+          <p class="search-hint">Type to search across courses, materials, quizzes, flashcards, and community</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Update greeting based on time
+    const hour = new Date().getHours();
+    const greetingEl = document.getElementById('greeting');
+    if (greetingEl) {
+      greetingEl.textContent = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+    }
+
+    // Global Search Modal
+    const searchBtn = document.getElementById('searchGlobalBtn');
+    const searchModal = document.getElementById('globalSearchModal');
+    const searchInput = document.getElementById('globalSearchInput');
+    const searchSuggestions = document.getElementById('searchSuggestions');
+
+    function openSearch() {
+      searchModal.classList.add('open');
+      document.body.style.overflow = 'hidden';
+      setTimeout(() => searchInput.focus(), 100);
+    }
+    function closeSearch() {
+      searchModal.classList.remove('open');
+      document.body.style.overflow = '';
+      searchInput.value = '';
+      searchSuggestions.innerHTML = '<p class="search-hint">Type to search across courses, materials, quizzes, flashcards, and community</p>';
+    }
+
+    searchBtn?.addEventListener('click', openSearch);
+    searchModal?.querySelector('.modal-close')?.addEventListener('click', closeSearch);
+    searchModal?.querySelector('.modal-backdrop')?.addEventListener('click', closeSearch);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeSearch();
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        openSearch();
+      }
+    });
+
+    // Search suggestions (debounced)
+    let searchDebounce;
+    searchInput?.addEventListener('input', (e) => {
+      clearTimeout(searchDebounce);
+      const q = e.target.value.trim();
+      if (q.length < 2) {
+        searchSuggestions.innerHTML = '<p class="search-hint">Type to search across courses, materials, quizzes, flashcards, and community</p>';
+        return;
+      }
+      searchDebounce = setTimeout(async () => {
+        try {
+          const res = await fetch('/api/search/suggest?q=' + encodeURIComponent(q));
+          const data = await res.json();
+          if (data.results?.length) {
+            searchSuggestions.innerHTML = data.results.map(r => `
+              <a href="${r.url}" class="search-result-item">
+                <i class="fas ${r.icon}" aria-hidden="true"></i>
+                <span>${r.title}</span>
+                <small>${r.category}</small>
+              </a>
+            `).join('');
+          } else {
+            searchSuggestions.innerHTML = '<p class="search-hint">No results for "' + q + '"</p>';
+          }
+        } catch (e) {
+          searchSuggestions.innerHTML = '<p class="search-hint">Search unavailable</p>';
+        }
+      }, 200);
+    });
+  </script>
+</body>
+</html>

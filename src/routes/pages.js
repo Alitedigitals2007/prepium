@@ -839,4 +839,93 @@ router.post('/admin/user-roles/revoke', isAdmin, async (req, res) => {
     } catch (err) { pageError(res, err); }
 });
 
+
+// Home Dashboard (new personalized start page)
+router.get('/', isAuth, async (req, res) => {
+  try {
+    const uid = req.session.user.id;
+    // Reuse dashboard data logic
+    const [userRes, notifCheck, historyRes, studyStatsRes, quizStatsRes, streakRes, aiQuizRes, recentQuizRes] = await Promise.all([
+      pool.query('SELECT has_paid, current_streak, quiz_attempts, migrated_free, migrated_at, migrated_locked FROM users WHERE id = $1', [uid]),
+      pool.query(`SELECT
+          (SELECT COUNT(*) FROM notifications n WHERE NOT EXISTS (SELECT 1 FROM notification_reads r WHERE r.notification_id = n.id AND r.user_id = $1))
+        + (SELECT COUNT(*) FROM user_notifications WHERE user_id = $1 AND is_read = false) AS count`, [uid]),
+      pool.query(`SELECT score, subject, TO_CHAR(taken_at, 'Mon DD, HH24:MI') as time FROM results WHERE user_id = $1 ORDER BY taken_at DESC LIMIT 5`, [uid]),
+      pool.query('SELECT COALESCE(SUM(elapsed_seconds), 0) as t, COUNT(*) as s FROM study_sessions WHERE user_id = $1 AND status = $2', [uid, 'completed']),
+      pool.query(`SELECT (SELECT COUNT(*) FROM quiz_results WHERE user_id = $1) + (SELECT COUNT(*) FROM results WHERE user_id = $1) as c,
+        (SELECT COALESCE(AVG(pct), 0) FROM (
+          SELECT (score::float / NULLIF(total_questions, 0) * 100) as pct FROM quiz_results WHERE user_id = $1 AND total_questions > 0
+          UNION ALL SELECT (score::float / NULLIF(total_questions, 0) * 100) as pct FROM results WHERE user_id = $1 AND total_questions > 0
+        ) q) as avg`, [uid]),
+      pool.query('SELECT current_streak FROM login_streaks WHERE user_id = $1', [uid]),
+      pool.query('SELECT COUNT(*) FROM quiz_results WHERE user_id = $1 AND subject_id IS NULL', [uid]),
+      pool.query(`SELECT COALESCE(s.name, qr.title, 'Quiz') as subject, qr.score, qr.total_questions, TO_CHAR(qr.created_at, 'YYYY-MM-DD') as date_taken
+        FROM quiz_results qr LEFT JOIN subjects s ON qr.subject_id = s.id WHERE qr.user_id = $1
+        UNION ALL SELECT 'General Quiz' as subject, score, total_questions, TO_CHAR(taken_at, 'YYYY-MM-DD') as date_taken FROM results WHERE user_id = $1 ORDER BY date_taken DESC LIMIT 1`, [uid])
+    ]);
+    const userData = userRes.rows[0];
+    const unreadNotifs = parseInt(notifCheck.rows[0].count) || 0;
+    const streak = parseInt(streakRes.rows[0]?.current_streak) || 0;
+    const studySessions = parseInt(studyStatsRes.rows[0].s) || 0;
+    const quizCount = parseInt(quizStatsRes.rows[0].c) || 0;
+    const avgScore = Math.round(parseFloat(quizStatsRes.rows[0].avg) || 0);
+    const aiQuizCount = parseInt(aiQuizRes.rows[0].count) || 0;
+    const recentQuiz = recentQuizRes.rows[0] || null;
+
+    // Next action logic (simplified from dashboard)
+    const todayName = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+    const [resumeRes, deadlinesRes, flashcardRes, planRes, tasksRes, footprintRes, weakRes] = await Promise.all([
+      pool.query(`SELECT a.id, a.question_count, a.created_at, c.course_name FROM study_quiz_attempts a LEFT JOIN study_courses c ON c.id = a.course_id WHERE a.user_id = $1 AND a.status = 'in_progress' ORDER BY a.created_at DESC LIMIT 1`, [uid]),
+      pool.query('SELECT id, title, due_date, due_time FROM deadlines WHERE user_id = $1 AND (due_date + due_time) > NOW() ORDER BY due_date ASC, due_time ASC LIMIT 4', [uid]),
+      pool.query('SELECT COUNT(*) AS c FROM study_flashcards WHERE user_id = $1', [uid]),
+      pool.query('SELECT course, course_code, start_time, end_time FROM reading_timetables WHERE user_id = $1 AND day = $2 ORDER BY start_time LIMIT 4', [uid, todayName]),
+      pool.query('SELECT COUNT(*) AS c FROM daily_task_items WHERE user_id = $1 AND task_date = CURRENT_DATE AND is_done = false', [uid]),
+      pool.query('SELECT (SELECT COUNT(*) FROM results WHERE user_id = $1) AS r, (SELECT COUNT(*) FROM study_sessions WHERE user_id = $1) AS s, (SELECT COUNT(*) FROM study_courses WHERE user_id = $1) AS c', [uid]),
+      pool.query('SELECT subject, AVG(score::float / NULLIF(total_questions,0) * 100) AS avg_pct, COUNT(*) AS attempts FROM results WHERE user_id = $1 AND total_questions > 0 GROUP BY subject HAVING COUNT(*) >= 2 AND AVG(score::float / NULLIF(total_questions,0) * 100) < 60 ORDER BY avg_pct ASC LIMIT 2', [uid])
+    ]);
+
+    const resumeAttempt = resumeRes.rows[0] || null;
+    const upcomingDeadlinesList = deadlinesRes.rows;
+    const flashcardCount = parseInt(flashcardRes.rows[0].c) || 0;
+    const todayPlan = planRes.rows;
+    const pendingTasks = parseInt(tasksRes.rows[0].c) || 0;
+    const footprint = footprintRes.rows[0] || { r: 0, s: 0, c: 0 };
+    const isNewUser = (parseInt(footprint.r) || 0) === 0 && (parseInt(footprint.s) || 0) === 0 && (parseInt(footprint.c) || 0) === 0;
+    const weakSubjects = weakRes.rows.map(w => ({ subject: w.subject, avg_pct: Math.round(parseFloat(w.avg_pct)), attempts: parseInt(w.attempts) }));
+
+    let nextAction = null;
+    if (resumeAttempt) nextAction = { icon: 'fa-play', title: 'Continue your quiz', sub: (resumeAttempt.course_name || 'Practice quiz') + ' · ' + (resumeAttempt.question_count || 10) + ' questions', href: '/study/quiz/' + resumeAttempt.id, cta: 'Resume' };
+    else if (upcomingDeadlinesList.length > 0) { const d = upcomingDeadlinesList[0]; const due = new Date(d.due_date); const days = Math.ceil((due - new Date(new Date().toDateString())) / 86400000); nextAction = { icon: 'fa-hourglass-half', title: d.title, sub: days <= 0 ? 'Due today' : (days === 1 ? 'Due tomorrow' : 'Due in ' + days + ' days'), href: '/deadlines', cta: 'View' }; }
+    else if (flashcardCount > 0) nextAction = { icon: 'fa-clone', title: 'Review your flashcards', sub: flashcardCount + ' card' + (flashcardCount === 1 ? '' : 's') + ' saved across your courses', href: '/study', cta: 'Revise' };
+    else if (weakSubjects.length > 0) nextAction = { icon: 'fa-bullseye', title: 'Practise ' + weakSubjects[0].subject, sub: 'Average ' + weakSubjects[0].avg_pct + '% over ' + weakSubjects[0].attempts + ' attempts', href: '/study', cta: 'Practise' };
+    else if (todayPlan.length > 0) nextAction = { icon: 'fa-book-open', title: "Follow today's reading plan", sub: todayPlan.length + ' session' + (todayPlan.length === 1 ? '' : 's') + ' scheduled for ' + todayName, href: '/reading-timetable', cta: 'Start' };
+    else if (pendingTasks > 0) nextAction = { icon: 'fa-tasks', title: 'Complete today\'s tasks', sub: pendingTasks + ' task' + (pendingTasks === 1 ? '' : 's') + ' still open', href: '/daily-task', cta: 'Open' };
+
+    const hour = new Date().getHours();
+    const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+
+    res.render('home-dashboard', {
+      user: req.session.user,
+      greeting,
+      unreadNotifs,
+      history: historyRes.rows,
+      streak,
+      studySessions,
+      quizCount,
+      avgScore,
+      aiQuizCount,
+      recentQuiz,
+      nextAction,
+      upcomingDeadlinesList,
+      todayPlan,
+      todayName,
+      pendingTasks,
+      flashcardCount,
+      weakSubjects,
+      isNewUser
+    });
+  } catch (err) { pageError(res, err); }
+});
+
+
 module.exports = router;

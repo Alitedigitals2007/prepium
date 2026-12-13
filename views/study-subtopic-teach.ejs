@@ -1,0 +1,395 @@
+<%- include('partials/head', { title: subtopic.title + ' — ' + teachModeLabel(teachMode) + ' | AI Tutor', user }) %>
+<body class="page-study page-subtopic-teach">
+  <%- include('partials/sidebar', { user, active: 'study' }) %>
+  <%- include('partials/mobile-nav', { user, active: 'ai-tutor' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <a href="/study" class="breadcrumb-link">
+            <i class="fas fa-graduation-cap" aria-hidden="true"></i> AI Tutor
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <a href="/study/course/<%= course.id %>" class="breadcrumb-link"><%= course.title %></a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <a href="/study/subtopic/<%= subtopic.id %>"><%= subtopic.title %></a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <span><%= teachModeLabel(teachMode) %></span>
+        </h1>
+      </div>
+      <div class="topbar-right">
+        <div class="teach-mode-selector" role="group" aria-label="Teaching mode">
+          <% teachModes.forEach(m => { %>
+            <a href="/study/subtopic/<%= subtopic.id %>/teach/<%= m.key %>" class="teach-mode-btn <%= teachMode === m.key ? 'active' : '' %>" title="<%= m.desc %>">
+              <i class="fas <%= m.icon %>" aria-hidden="true"></i>
+              <span><%= m.label %></span>
+            </a>
+          <% }) %>
+        </div>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <div class="page-header">
+        <h2><%= subtopic.title %></h2>
+        <p class="text-muted"><%= teachModeDesc(teachMode) %></p>
+      </div>
+
+      <!-- Teaching Mode Content -->
+      <div class="teach-content" id="teachContent">
+        <% if (teachMode === 'explain') { %>
+          <!-- Standard Explanation -->
+          <div class="teach-section">
+            <h3><i class="fas fa-lightbulb" aria-hidden="true"></i> Explanation</h3>
+            <div class="teach-text" id="explanationContent">
+              <% if (content) { %>
+                <%- content %>
+              <% } else { %>
+                <div class="loading-state"><i class="fas fa-spinner fa-spin"></i> Generating explanation...</div>
+              <% } %>
+            </div>
+            <div class="teach-actions">
+              <button class="btn btn-secondary" data-action="regenerate" data-mode="explain"><i class="fas fa-sync" aria-hidden="true"></i> Regenerate</button>
+              <button class="btn btn-primary" data-action="saveNote"><i class="fas fa-save" aria-hidden="true"></i> Save as Note</button>
+            </div>
+          </div>
+
+        <% } else if (teachMode === 'socratic') { %>
+          <!-- Socratic Questioning -->
+          <div class="teach-section">
+            <h3><i class="fas fa-question-circle" aria-hidden="true"></i> Socratic Dialogue</h3>
+            <p class="text-muted">I'll guide you to discover the answer through questions.</p>
+            <div class="socratic-dialogue" id="socraticContent">
+              <% if (socraticSteps && socraticSteps.length > 0) { %>
+                <% socraticSteps.forEach((step, i) => { %>
+                  <div class="socratic-step <%= step.answered ? 'answered' : '' %>" data-step="<%= i %>">
+                    <div class="step-question">
+                      <strong>Question <%= i + 1 %>:</strong> <%= step.question %>
+                    </div>
+                    <% if (!step.answered) { %>
+                      <div class="step-answer-form">
+                        <textarea placeholder="Your answer..." data-step="<%= i %>"></textarea>
+                        <button class="btn btn-primary btn-sm" data-action="submitSocratic" data-step="<%= i %>">Submit Answer</button>
+                      </div>
+                    <% } else { %>
+                      <div class="step-feedback">
+                        <div class="step-user-answer"><strong>You:</strong> <%= step.userAnswer %></div>
+                        <div class="step-ai-feedback"><strong>Tutor:</strong> <%= step.feedback %></div>
+                        <% if (step.nextQuestion) { %>
+                          <button class="btn btn-secondary btn-sm" data-action="nextSocratic" data-step="<%= i + 1 %>">Next Question</button>
+                        <% } %>
+                      </div>
+                    <% } %>
+                  </div>
+                <% }) %>
+              <% } else { %>
+                <div class="loading-state"><i class="fas fa-spinner fa-spin"></i> Starting Socratic dialogue...</div>
+              <% } %>
+            </div>
+          </div>
+
+        <% } else if (teachMode === 'worked') { %>
+          <!-- Worked Example -->
+          <div class="teach-section">
+            <h3><i class="fas fa-pencil-ruler" aria-hidden="true"></i> Worked Example</h3>
+            <p class="text-muted">Step-by-step solution to a typical problem.</p>
+            <div class="worked-example" id="workedContent">
+              <% if (workedExample) { %>
+                <div class="problem-statement">
+                  <strong>Problem:</strong> <%= workedExample.problem %>
+                </div>
+                <div class="solution-steps">
+                  <% workedExample.steps.forEach((step, i) => { %>
+                    <div class="solution-step">
+                      <div class="step-number">Step <%= i + 1 %></div>
+                      <div class="step-content">
+                        <strong><%= step.title %>:</strong> <%= step.content %>
+                        <% if (step.formula) { %>
+                          <div class="step-formula"><%= step.formula %></div>
+                        <% } %>
+                      </div>
+                    </div>
+                  <% }) %>
+                </div>
+                <div class="final-answer">
+                  <strong>Final Answer:</strong> <%= workedExample.answer %>
+                </div>
+              <% } else { %>
+                <div class="loading-state"><i class="fas fa-spinner fa-spin"></i> Generating worked example...</div>
+              <% } %>
+            </div>
+            <div class="teach-actions">
+              <button class="btn btn-secondary" data-action="regenerate" data-mode="worked"><i class="fas fa-sync" aria-hidden="true"></i> Another Example</button>
+              <button class="btn btn-primary" data-action="trySimilar"><i class="fas fa-pencil-alt" aria-hidden="true"></i> Try Similar Problem</button>
+            </div>
+          </div>
+
+        <% } else if (teachMode === 'simplify') { %>
+          <!-- Simplify / ELI5 -->
+          <div class="teach-section">
+            <h3><i class="fas fa-magic" aria-hidden="true"></i> Simplify (ELI5)</h3>
+            <p class="text-muted">Explained like you're 5 years old.</p>
+            <div class="simplify-content" id="simplifyContent">
+              <% if (simpleExplanation) { %>
+                <div class="simple-text"><%= simpleExplanation %></div>
+                <div class="simple-analogy">
+                  <strong>Analogy:</strong> <%= simpleAnalogy || 'Think of it like...' %>
+                </div>
+              <% } else { %>
+                <div class="loading-state"><i class="fas fa-spinner fa-spin"></i> Simplifying...</div>
+              <% } %>
+            </div>
+            <div class="teach-actions">
+              <button class="btn btn-secondary" data-action="regenerate" data-mode="simplify"><i class="fas fa-sync" aria-hidden="true"></i> Simplify Further</button>
+              <button class="btn btn-primary" data-action="saveNote"><i class="fas fa-save" aria-hidden="true"></i> Save</button>
+            </div>
+          </div>
+
+        <% } else if (teachMode === 'analogies') { %>
+          <!-- Analogies & Metaphors -->
+          <div class="teach-section">
+            <h3><i class="fas fa-project-diagram" aria-hidden="true"></i> Analogies & Metaphors</h3>
+            <p class="text-muted">Connect abstract concepts to familiar ideas.</p>
+            <div class="analogies-list" id="analogiesContent">
+              <% if (analogies && analogies.length > 0) { %>
+                <% analogies.forEach((a, i) => { %>
+                  <div class="analogy-card">
+                    <div class="analogy-header">
+                      <span class="analogy-number">Analogy <%= i + 1 %></span>
+                      <span class="analogy-domain"><%= a.domain %></span>
+                    </div>
+                    <div class="analogy-content">
+                      <p><strong>Concept:</strong> <%= a.concept %></p>
+                      <p><strong>Analogy:</strong> <%= a.analogy %></p>
+                      <p class="analogy-why"><strong>Why it works:</strong> <%= a.explanation %></p>
+                    </div>
+                  </div>
+                <% }) %>
+              <% } else { %>
+                <div class="loading-state"><i class="fas fa-spinner fa-spin"></i> Generating analogies...</div>
+              <% } %>
+            </div>
+            <div class="teach-actions">
+              <button class="btn btn-secondary" data-action="regenerate" data-mode="analogies"><i class="fas fa-sync" aria-hidden="true"></i> More Analogies</button>
+            </div>
+          </div>
+
+        <% } else if (teachMode === 'mnemonics') { %>
+          <!-- Mnemonics & Memory Aids -->
+          <div class="teach-section">
+            <h3><i class="fas fa-brain" aria-hidden="true"></i> Mnemonics & Memory Aids</h3>
+            <p class="text-muted">Memory techniques to help you remember.</p>
+            <div class="mnemonics-list" id="mnemonicsContent">
+              <% if (mnemonics && mnemonics.length > 0) { %>
+                <% mnemonics.forEach((m, i) => { %>
+                  <div class="mnemonic-card">
+                    <div class="mnemonic-type"><%= m.type %> (<%= m.technique %>)</div>
+                    <div class="mnemonic-content">
+                      <p><%= m.content %></p>
+                      <% if (m.explanation) { %>
+                        <p class="mnemonic-explanation"><%= m.explanation %></p>
+                      <% } %>
+                    </div>
+                  </div>
+                <% }) %>
+              <% } else { %>
+                <div class="loading-state"><i class="fas fa-spinner fa-spin"></i> Generating mnemonics...</div>
+              <% } %>
+            </div>
+            <div class="teach-actions">
+              <button class="btn btn-secondary" data-action="regenerate" data-mode="mnemonics"><i class="fas fa-sync" aria-hidden="true"></i> More Mnemonics</button>
+            </div>
+          </div>
+
+        <% } else if (teachMode === 'quiz') { %>
+          <!-- Quick Practice Quiz -->
+          <div class="teach-section">
+            <h3><i class="fas fa-circle-question" aria-hidden="true"></i> Quick Check Quiz</h3>
+            <p class="text-muted">Test your understanding with a few questions.</p>
+            <div class="quick-quiz" id="quickQuizContent">
+              <% if (quizQuestions && quizQuestions.length > 0) { %>
+                <form id="quickQuizForm">
+                  <% quizQuestions.forEach((q, i) => { %>
+                    <div class="quiz-question" data-index="<%= i %>">
+                      <strong>Q<%= i + 1 %>.</strong> <%= q.stem %>
+                      <div class="quiz-options">
+                        <% q.options.forEach((opt, j) => { %>
+                          <label class="quiz-option">
+                            <input type="radio" name="q<%= i %>" value="<%= j %>">
+                            <span><%= String.fromCharCode(65+j) %>. <%= opt.text %></span>
+                          </label>
+                        <% }) %>
+                      </div>
+                    </div>
+                  <% }) %>
+                  <button type="submit" class="btn btn-primary">Submit Answers</button>
+                </form>
+              <% } else { %>
+                <div class="loading-state"><i class="fas fa-spinner fa-spin"></i> Generating quiz...</div>
+              <% } %>
+            </div>
+            <div class="quiz-results hidden" id="quizResults">
+              <h4>Results: <span id="quizScore">0</span>/<%= quizQuestions?.length || 0 %></h4>
+              <button class="btn btn-secondary" data-action="regenerate" data-mode="quiz"><i class="fas fa-sync" aria-hidden="true"></i> Try Another Quiz</button>
+            </div>
+          </div>
+        <% } %>
+      </div>
+
+      <!-- Topic Navigation -->
+      <nav class="topic-nav" aria-label="Topic navigation">
+        <% if (prevSubtopic) { %>
+          <a href="/study/subtopic/<%= prevSubtopic.id %>/teach/<%= teachMode %>" class="nav-btn prev">
+            <i class="fas fa-chevron-left" aria-hidden="true"></i>
+            <span><%= prevSubtopic.title %></span>
+          </a>
+        <% } %>
+        <a href="/study/subtopic/<%= subtopic.id %>" class="nav-btn overview">
+          <i class="fas fa-list" aria-hidden="true"></i> All Modes
+        </a>
+        <% if (nextSubtopic) { %>
+          <a href="/study/subtopic/<%= nextSubtopic.id %>/teach/<%= teachMode %>" class="nav-btn next">
+            <span><%= nextSubtopic.title %></span>
+            <i class="fas fa-chevron-right" aria-hidden="true"></i>
+          </a>
+        <% } %>
+      </nav>
+    </div>
+  </main>
+
+  <script>
+    const teachMode = '<%= teachMode %>';
+    const subtopicId = '<%= subtopic.id %>';
+    const courseId = '<%= course.id %>';
+
+    // API helper
+    async function apiCall(mode, action, data = {}) {
+      const res = await fetch('/api/teach/' + mode, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subtopicId, courseId, action, ...data })
+      });
+      return res.json();
+    }
+
+    // Regenerate content
+    document.querySelectorAll('[data-action="regenerate"]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const mode = btn.dataset.mode;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating...';
+        try {
+          const data = await apiCall(mode, 'generate');
+          if (data.success) location.reload();
+          else alert('Error: ' + data.error);
+        } catch (e) {
+          alert('Error: ' + e.message);
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fas fa-sync" aria-hidden="true"></i> Regenerate';
+        }
+      });
+    });
+
+    // Socratic dialogue
+    document.querySelectorAll('[data-action="submitSocratic"]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const step = btn.dataset.step;
+        const answer = document.querySelector('textarea[data-step="' + step + '"]').value.trim();
+        if (!answer) return alert('Please provide an answer');
+        
+        btn.disabled = true;
+        btn.textContent = 'Submitting...';
+        try {
+          const data = await apiCall('socratic', 'answer', { step: parseInt(step), answer });
+          if (data.success) location.reload();
+          else alert('Error: ' + data.error);
+        } catch (e) {
+          alert('Error: ' + e.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Submit Answer';
+        }
+      });
+    });
+
+    // Quick quiz submission
+    const quizForm = document.getElementById('quickQuizForm');
+    if (quizForm) {
+      quizForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const answers = {};
+        document.querySelectorAll('.quiz-question').forEach(q => {
+          const idx = q.dataset.index;
+          const selected = q.querySelector('input[type="radio"]:checked');
+          if (selected) answers[idx] = parseInt(selected.value);
+        });
+        
+        const submitBtn = quizForm.querySelector('button[type="submit"]');
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Grading...';
+        
+        try {
+          const data = await apiCall('quiz', 'grade', { answers });
+          if (data.success) {
+            document.getElementById('quickQuizContent').classList.add('hidden');
+            document.getElementById('quizResults').classList.remove('hidden');
+            document.getElementById('quizScore').textContent = data.score;
+            
+            // Show correct/incorrect
+            data.results.forEach((r, i) => {
+              const qEl = document.querySelector('.quiz-question[data-index="' + i + '"]');
+              if (qEl) {
+                qEl.classList.add(r.correct ? 'correct' : 'incorrect');
+                const opts = qEl.querySelectorAll('.quiz-option');
+                opts.forEach((opt, j) => {
+                  const input = opt.querySelector('input');
+                  if (j === r.correctAnswer) opt.classList.add('correct-answer');
+                  if (input.checked && j !== r.correctAnswer) opt.classList.add('incorrect-answer');
+                  input.disabled = true;
+                });
+              }
+            });
+          } else {
+            alert('Error: ' + data.error);
+          }
+        } catch (e) {
+          alert('Error: ' + e.message);
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Submit Answers';
+        }
+      });
+    }
+
+    // Save as note
+    document.querySelectorAll('[data-action="saveNote"]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const content = document.getElementById('explanationContent')?.innerText || 
+                       document.getElementById('simplifyContent')?.innerText ||
+                       document.getElementById('workedContent')?.innerText;
+        if (!content || content.includes('Generating')) return alert('No content to save');
+        
+        try {
+          const res = await fetch('/api/library', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              item_type: 'note',
+              title: 'Note: <%= subtopic.title %>',
+              description: content,
+              tags: ['<%= course.title %>', '<%= subtopic.title %>']
+            })
+          });
+          const data = await res.json();
+          if (data.success) alert('Saved to Personal Library!');
+          else alert('Error: ' + data.error);
+        } catch (e) {
+          alert('Error: ' + e.message);
+        }
+      });
+    });
+  </script>
+</body>
+</html>
