@@ -833,6 +833,25 @@ app.get('/install', (req, res) => {
 });
 
 // Auth Routes
+// Public academic-structure lookups for the signup form (dependent selects).
+app.get('/api/structure/faculties', rateLimit(60, 60000), async (req, res) => {
+    try {
+        const universityId = parseInt(req.query.university_id, 10);
+        if (!universityId) return res.json({ success: true, faculties: [] });
+        const r = await pool.query('SELECT id, name FROM faculties WHERE university_id = $1 AND is_active = true ORDER BY sort_order, name', [universityId]);
+        res.json({ success: true, faculties: r.rows });
+    } catch (err) { res.status(500).json({ success: false, error: 'Failed to load faculties' }); }
+});
+
+app.get('/api/structure/departments', rateLimit(60, 60000), async (req, res) => {
+    try {
+        const facultyId = parseInt(req.query.faculty_id, 10);
+        if (!facultyId) return res.json({ success: true, departments: [] });
+        const r = await pool.query('SELECT id, name FROM departments WHERE faculty_id = $1 AND is_active = true ORDER BY sort_order, name', [facultyId]);
+        res.json({ success: true, departments: r.rows });
+    } catch (err) { res.status(500).json({ success: false, error: 'Failed to load departments' }); }
+});
+
 app.get('/signup', async (req, res) => {
     try {
         const result = await pool.query('SELECT * FROM universities ORDER BY name ASC');
@@ -844,20 +863,37 @@ app.get('/signup', async (req, res) => {
 });
 
 app.post('/auth/signup', rateLimit(5, 60000), async (req, res) => {
-    const { fullname, email, password, university_id } = req.body;
+    const { fullname, email, password, university_id, faculty_id, department_id, level } = req.body;
 
     try {
         const hashedPassword = await bcrypt.hash(password, 10);
         const uniId = university_id ? parseInt(university_id, 10) || null : null;
+        let facId = faculty_id ? parseInt(faculty_id, 10) || null : null;
+        let deptId = department_id ? parseInt(department_id, 10) || null : null;
+        const lvl = level ? parseInt(level, 10) || null : null;
+
+        // Validate faculty/department belong to the chosen university/faculty.
+        if (uniId && facId) {
+            const fchk = await pool.query('SELECT id FROM faculties WHERE id = $1 AND university_id = $2', [facId, uniId]);
+            if (!fchk.rows.length) facId = null;
+        }
+        if (facId && deptId) {
+            const dchk = await pool.query('SELECT id FROM departments WHERE id = $1 AND faculty_id = $2', [deptId, facId]);
+            if (!dchk.rows.length) deptId = null;
+        }
+        if (lvl !== null && (lvl < 100 || lvl > 800)) return res.redirect('/signup?error=Invalid university level.');
 
         await pool.query(
-            'INSERT INTO users (fullname, email, password, university_id, has_paid) VALUES ($1, $2, $3, $4, $5)',
+            'INSERT INTO users (fullname, email, password, university_id, has_paid, faculty_id, department_id, level) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
             [
                 fullname,
                 email.toLowerCase(),
                 hashedPassword,
                 uniId,
-                true
+                true,
+                facId,
+                deptId,
+                lvl
             ]
         );
 

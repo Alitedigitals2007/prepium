@@ -146,6 +146,41 @@
             </div>
 
             <div class="form-group">
+                <label for="faculty">Faculty</label>
+                <div class="input-wrapper">
+                    <select name="faculty_id" id="faculty" disabled>
+                        <option value="" selected>Select your university first</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="department">Department</label>
+                <div class="input-wrapper">
+                    <select name="department_id" id="department" disabled>
+                        <option value="" selected>Select your faculty first</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="level">Level of Study</label>
+                <div class="input-wrapper">
+                    <select name="level" id="level">
+                        <option value="" selected>Select your level</option>
+                        <option value="100">100 Level</option>
+                        <option value="200">200 Level</option>
+                        <option value="300">300 Level</option>
+                        <option value="400">400 Level</option>
+                        <option value="500">500 Level</option>
+                        <option value="600">600 Level</option>
+                        <option value="700">700 Level</option>
+                        <option value="800">Postgraduate</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
                 <label>Email Address</label>
                 <div class="input-wrapper">
                     <input type="email" name="email" placeholder="john@example.com" required autocomplete="email">
@@ -194,6 +229,43 @@
         const passwordInput = document.getElementById('passwordInput');
         const togglePassword = document.getElementById('togglePassword');
         const eyeIcon = document.getElementById('eyeIcon');
+
+        // Dependent faculty/department selects
+        const uniSelect = document.getElementById('university');
+        const facSelect = document.getElementById('faculty');
+        const deptSelect = document.getElementById('department');
+
+        function fillSelect(sel, items, placeholder) {
+            sel.innerHTML = '<option value="" selected>' + placeholder + '</option>' +
+                items.map(function (it) { return '<option value="' + it.id + '">' + it.name + '</option>'; }).join('');
+            sel.disabled = items.length === 0;
+        }
+
+        if (uniSelect && facSelect && deptSelect) {
+            uniSelect.addEventListener('change', async function () {
+                const uniId = uniSelect.value;
+                fillSelect(facSelect, [], 'Select your faculty');
+                fillSelect(deptSelect, [], 'Select your department');
+                if (!uniId) { facSelect.disabled = true; return; }
+                try {
+                    const res = await fetch('/api/structure/faculties?university_id=' + encodeURIComponent(uniId));
+                    const data = await res.json();
+                    fillSelect(facSelect, data.faculties || [], data.faculties && data.faculties.length ? 'Select your faculty' : 'No faculties listed yet');
+                } catch (e) { /* keep disabled */ }
+            });
+            facSelect.addEventListener('change', async function () {
+                const facId = facSelect.value;
+                fillSelect(deptSelect, [], 'Select your department');
+                if (!facId) { deptSelect.disabled = true; return; }
+                try {
+                    const res = await fetch('/api/structure/departments?faculty_id=' + encodeURIComponent(facId));
+                    const data = await res.json();
+                    fillSelect(deptSelect, data.departments || [], data.departments && data.departments.length ? 'Select your department' : 'No departments listed yet');
+                } catch (e) { /* keep disabled */ }
+            });
+            // If a university is pre-selected, trigger load
+            if (uniSelect.value) uniSelect.dispatchEvent(new Event('change'));
+        }
 
         // 1. Password Visibility Toggle
         togglePassword.addEventListener('click', function () {

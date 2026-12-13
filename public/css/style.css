@@ -2738,3 +2738,13 @@ body.page-home .hero-content { max-width: 720px; }
     .content-area { padding: 1rem 0.85rem 3rem; }
     .topbar { padding: 0.9rem 0.85rem; }
 }
+
+/* ===== Auth pages mobile responsiveness ===== */
+@media (max-width: 480px) {
+    .auth-shell { padding: 1.75rem 1.1rem 2.5rem; }
+    .auth-shell .form-group input,
+    .auth-shell .form-group select,
+    .auth-shell .form-group textarea { min-height: 48px; font-size: 16px; }
+    .auth-header h1 { font-size: 1.45rem; }
+    .auth-logo { margin-bottom: 1.75rem; }
+}
