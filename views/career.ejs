@@ -3,14 +3,14 @@
   <%- include('partials/sidebar', { user, active: 'career' }) %>
   <%- include('partials/mobile-nav', { user, active: 'career' }) %>
 
-  <main class="main-content">
-    <header class="topbar">
-      <div class="topbar-left">
-        <h1 class="page-title"><i class="fas fa-briefcase" aria-hidden="true"></i> Career Profile</h1>
+  <div class="app-shell">
+    <div class="page-header">
+      <div class="page-head-main">
+        <h1><i class="fas fa-briefcase" aria-hidden="true"></i> Career Profile</h1>
       </div>
-    </header>
+    </div>
 
-    <div class="content-area">
+    <div class="page-sections">
       <p class="muted">A lightweight career profile using information you approve. It appears on your student profile and helps match you with opportunities.</p>
 
       <form method="post" action="/api/career/save" class="form-stack">
@@ -74,6 +74,6 @@
         <% if (!anyContent) { %><p class="empty-state">Nothing saved yet — fill in the form above.</p><% } %>
       </section>
     </div>
-  </main>
+  </div>
 </body>
 </html>

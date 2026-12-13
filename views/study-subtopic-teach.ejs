@@ -3,10 +3,10 @@
   <%- include('partials/sidebar', { user, active: 'study' }) %>
   <%- include('partials/mobile-nav', { user, active: 'ai-tutor' }) %>
 
-  <main class="main-content">
-    <header class="topbar">
-      <div class="topbar-left">
-        <h1 class="page-title">
+  <div class="app-shell">
+    <div class="page-header">
+      <div class="page-head-main">
+        <h1>
           <a href="/study" class="breadcrumb-link">
             <i class="fas fa-graduation-cap" aria-hidden="true"></i> AI Tutor
           </a>
@@ -18,7 +18,7 @@
           <span><%= teachModeLabel(teachMode) %></span>
         </h1>
       </div>
-      <div class="topbar-right">
+      <div class="page-head-actions">
         <div class="teach-mode-selector" role="group" aria-label="Teaching mode">
           <% teachModes.forEach(m => { %>
             <a href="/study/subtopic/<%= subtopic.id %>/teach/<%= m.key %>" class="teach-mode-btn <%= teachMode === m.key ? 'active' : '' %>" title="<%= m.desc %>">
@@ -28,9 +28,9 @@
           <% }) %>
         </div>
       </div>
-    </header>
+    </div>
 
-    <div class="content-area">
+    <div class="page-sections">
       <div class="page-header">
         <h2><%= subtopic.title %></h2>
         <p class="text-muted"><%= teachModeDesc(teachMode) %></p>
@@ -256,7 +256,7 @@
         <% } %>
       </nav>
     </div>
-  </main>
+  </div>
 
   <script>
     const teachMode = '<%= teachMode %>';

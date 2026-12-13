@@ -3,14 +3,14 @@
   <%- include('partials/sidebar', { user, active: 'search' }) %>
   <%- include('partials/mobile-nav', { user, active: 'search' }) %>
 
-  <main class="main-content">
-    <header class="topbar">
-      <div class="topbar-left">
-        <h1 class="page-title"><i class="fas fa-search" aria-hidden="true"></i> Search</h1>
+  <div class="app-shell">
+    <div class="page-header">
+      <div class="page-head-main">
+        <h1><i class="fas fa-search" aria-hidden="true"></i> Search</h1>
       </div>
-    </header>
+    </div>
 
-    <div class="content-area">
+    <div class="page-sections">
       <section class="card" aria-labelledby="search-title">
         <h2 id="search-title" class="visually-hidden">Search Prepium</h2>
         <form method="get" action="/search" class="global-search-form">
@@ -47,6 +47,6 @@
         <p class="empty-state">Type a query above to search across courses, materials, quizzes, flashcards, library items and people.</p>
       <% } %>
     </div>
-  </main>
+  </div>
 </body>
 </html>

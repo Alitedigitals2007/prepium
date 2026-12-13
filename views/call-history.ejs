@@ -3,10 +3,10 @@
   <%- include('partials/sidebar', { user, active: 'chat' }) %>
   <%- include('partials/mobile-nav', { user, active: 'chat' }) %>
 
-  <main class="main-content">
-    <header class="topbar">
-      <div class="topbar-left">
-        <h1 class="page-title">
+  <div class="app-shell">
+    <div class="page-header">
+      <div class="page-head-main">
+        <h1>
           <a href="/chat" class="breadcrumb-link">
             <i class="fas fa-comments" aria-hidden="true"></i> Chat
           </a>
@@ -14,9 +14,9 @@
           <span>Call History</span>
         </h1>
       </div>
-    </header>
+    </div>
 
-    <div class="content-area">
+    <div class="page-sections">
       <div class="page-header">
         <h2><i class="fas fa-phone-alt" aria-hidden="true"></i> Call History</h2>
         <p class="text-muted">Your recent voice and video calls</p>
@@ -96,7 +96,7 @@
         <% } %>
       <% } %>
     </div>
-  </main>
+  </div>
 
   <script>
     const avatarColors = [
