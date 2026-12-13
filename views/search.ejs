@@ -1,0 +1,52 @@
+<%- include('partials/head', { title: 'Prepium — Search', user }) %>
+<body class="page-search">
+  <%- include('partials/sidebar', { user, active: 'search' }) %>
+  <%- include('partials/mobile-nav', { user, active: 'search' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title"><i class="fas fa-search" aria-hidden="true"></i> Search</h1>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <section class="card" aria-labelledby="search-title">
+        <h2 id="search-title" class="visually-hidden">Search Prepium</h2>
+        <form method="get" action="/search" class="global-search-form">
+          <label for="searchInput" class="visually-hidden">Search courses, materials, quizzes, notes, people</label>
+          <input type="search" id="searchInput" name="q" value="<%= q %>" placeholder="Search courses, materials, quizzes, notes, people…" autocomplete="off" autofocus>
+          <i class="fas fa-search search-icon" aria-hidden="true"></i>
+          <button type="submit" class="btn btn-primary">Search</button>
+        </form>
+      </section>
+
+      <% if (q) { %>
+        <p class="muted search-summary"><%= groups.length ? groups.reduce(function (n, g) { return n + g.items.length; }, 0) : 0 %> result(s) for "<%= q %>"</p>
+
+        <% if (groups.length) { %>
+          <% groups.forEach(function (g) { %>
+            <section class="card search-group" aria-labelledby="group-<%= g.category.replace(/[^a-z0-9]/gi, '-') %>">
+              <h2 id="group-<%= g.category.replace(/[^a-z0-9]/gi, '-') %>"><%= g.category %></h2>
+              <ul class="search-results">
+                <% g.items.forEach(function (r) { %>
+                  <li>
+                    <a href="<%= r.url %>" class="search-result-item">
+                      <i class="fas <%= r.icon %>" aria-hidden="true"></i>
+                      <span><%= r.title %></span>
+                    </a>
+                  </li>
+                <% }); %>
+              </ul>
+            </section>
+          <% }); %>
+        <% } else { %>
+          <p class="empty-state">No results for "<%= q %>". Try different keywords.</p>
+        <% } %>
+      <% } else { %>
+        <p class="empty-state">Type a query above to search across courses, materials, quizzes, flashcards, library items and people.</p>
+      <% } %>
+    </div>
+  </main>
+</body>
+</html>

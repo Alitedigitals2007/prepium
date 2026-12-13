@@ -1,0 +1,79 @@
+<%- include('partials/head', { title: 'Prepium — Career Profile', user }) %>
+<body class="page-career">
+  <%- include('partials/sidebar', { user, active: 'career' }) %>
+  <%- include('partials/mobile-nav', { user, active: 'career' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title"><i class="fas fa-briefcase" aria-hidden="true"></i> Career Profile</h1>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <p class="muted">A lightweight career profile using information you approve. It appears on your student profile and helps match you with opportunities.</p>
+
+      <form method="post" action="/api/career/save" class="form-stack">
+        <section class="card" aria-labelledby="skills-title">
+          <h2 id="skills-title">Skills</h2>
+          <p class="muted">Comma-separated, e.g. Python, Excel, Public speaking</p>
+          <textarea name="skills" rows="2" maxlength="1000" placeholder="Your skills…"><%= profile.skills || '' %></textarea>
+        </section>
+
+        <section class="card" aria-labelledby="interests-title">
+          <h2 id="interests-title">Career interests</h2>
+          <p class="muted">Roles or fields you are interested in</p>
+          <textarea name="career_interests" rows="2" maxlength="1000" placeholder="e.g. Data analysis, Software engineering…"><%= profile.career_interests || '' %></textarea>
+        </section>
+
+        <section class="card" aria-labelledby="interests2-title">
+          <h2 id="interests2-title">Interests</h2>
+          <textarea name="interests" rows="2" maxlength="1000" placeholder="Broader interests…"><%= profile.interests || '' %></textarea>
+        </section>
+
+        <section class="card" aria-labelledby="projects-title">
+          <h2 id="projects-title">Projects</h2>
+          <p class="muted">One per line</p>
+          <textarea name="projects" rows="4" maxlength="2000" placeholder="Project name — what you did"><%= profile.projects || '' %></textarea>
+        </section>
+
+        <section class="card" aria-labelledby="achievements-title">
+          <h2 id="achievements-title">Achievements</h2>
+          <p class="muted">One per line</p>
+          <textarea name="achievements" rows="4" maxlength="2000" placeholder="e.g. Dean's list 2025"><%= profile.achievements || '' %></textarea>
+        </section>
+
+        <section class="card" aria-labelledby="certs-title">
+          <h2 id="certs-title">Certificates</h2>
+          <p class="muted">One per line (name — issuer — year)</p>
+          <textarea name="certificates" rows="3" maxlength="2000" placeholder="e.g. Google IT Support — Coursera — 2025"><%= profile.certificates || '' %></textarea>
+        </section>
+
+        <section class="card" aria-labelledby="volunteer-title">
+          <h2 id="volunteer-title">Volunteer experience</h2>
+          <p class="muted">One per line</p>
+          <textarea name="volunteer" rows="3" maxlength="2000" placeholder="Organisation — role — year"><%= profile.volunteer || '' %></textarea>
+        </section>
+
+        <button type="submit" class="btn btn-primary"><i class="fas fa-save" aria-hidden="true"></i> Save career profile</button>
+      </form>
+
+      <section class="card" aria-labelledby="summary-title">
+        <h2 id="summary-title">Profile summary</h2>
+        <% const sections = [
+          ['Skills', profile.skills], ['Career interests', profile.career_interests],
+          ['Interests', profile.interests], ['Projects', profile.projects],
+          ['Achievements', profile.achievements], ['Certificates', profile.certificates],
+          ['Volunteer experience', profile.volunteer]
+        ]; %>
+        <% let anyContent = false; %>
+        <% sections.forEach(function (sec) { if (sec[1]) { anyContent = true; %>
+          <h3><%= sec[0] %></h3>
+          <ul><% String(sec[1]).split('\n').forEach(function (line) { if (line.trim()) { %><li><%= line.trim() %></li><% } }); %></ul>
+        <% } }); %>
+        <% if (!anyContent) { %><p class="empty-state">Nothing saved yet — fill in the form above.</p><% } %>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

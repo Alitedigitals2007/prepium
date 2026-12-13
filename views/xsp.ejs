@@ -1,0 +1,129 @@
+<%- include('partials/head', { title: 'Prepium — XSP Rewards', user }) %>
+<body class="page-xsp">
+  <%- include('partials/sidebar', { user, active: 'xsp' }) %>
+  <%- include('partials/mobile-nav', { user, active: 'xsp' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title"><i class="fas fa-star" aria-hidden="true"></i> XSP Rewards</h1>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <!-- Balance -->
+      <section class="card xsp-balance-card" aria-labelledby="xsp-balance-title">
+        <h2 id="xsp-balance-title">Your XSP balance</h2>
+        <p class="xsp-balance"><strong><%= balance %> XSP</strong></p>
+        <p class="muted">XSP points are engagement rewards for verified study activities. They are promotional points and not cash.</p>
+        <div class="xsp-withdraw">
+          <button class="btn btn-primary" disabled aria-disabled="true">Withdraw XSP</button>
+          <span class="badge badge-soon">Coming Soon</span>
+          <p class="muted">Withdrawals are not yet available. When launched, points will convert at the published rate and rules.</p>
+        </div>
+      </section>
+
+      <!-- Missions -->
+      <section class="card" aria-labelledby="missions-title">
+        <div class="section-head">
+          <h2 id="missions-title">Today's missions</h2>
+          <form method="post" action="/api/xsp/claim">
+            <button type="submit" class="btn btn-secondary">Claim progress</button>
+          </form>
+        </div>
+        <% if (missions.length) { %>
+          <ul class="xsp-missions">
+            <% missions.forEach(function (m) { %>
+              <li class="xsp-mission">
+                <div class="xsp-mission-info">
+                  <strong><%= m.title %></strong>
+                  <p class="muted"><%= m.description || '' %></p>
+                  <div class="progress-bar" role="progressbar" aria-valuenow="<%= Math.min(m.progress, m.target) %>" aria-valuemax="<%= m.target %>">
+                    <span style="width: <%= m.target > 0 ? Math.min(100, Math.round(m.progress / m.target * 100)) : 0 %>%"></span>
+                  </div>
+                  <small class="muted"><%= Math.min(m.progress, m.target) %> / <%= m.target %> · +<%= m.xp_reward %> XSP</small>
+                </div>
+                <span class="badge <%= m.completed ? 'badge-success' : 'badge-pending' %>"><%= m.completed ? 'Completed' : 'In progress' %></span>
+              </li>
+            <% }); %>
+          </ul>
+        <% } else { %>
+          <p class="empty-state">No active missions right now. Check back tomorrow.</p>
+        <% } %>
+      </section>
+
+      <div class="xsp-grid">
+        <!-- Leaderboard -->
+        <section class="card" aria-labelledby="leaderboard-title">
+          <h2 id="leaderboard-title">Leaderboard</h2>
+          <div class="xsp-period-tabs" role="tablist" aria-label="Leaderboard period">
+            <% [['daily','Today'],['weekly','Week'],['monthly','Month'],['all','All time']].forEach(function (p) { %>
+              <a class="tab<%= period === p[0] ? ' is-active' : '' %>" href="/xsp?period=<%= p[0] %><%= schoolFilter ? '&school=1' : '' %>" role="tab" aria-selected="<%= period === p[0] %>"><%= p[1] %></a>
+            <% }); %>
+          </div>
+          <p class="muted xsp-school-toggle">
+            <a href="/xsp?period=<%= period %><%= schoolFilter ? '' : '&school=1' %>"><%= schoolFilter ? 'Show everyone' : 'My school only' %></a>
+          </p>
+          <% if (leaderboard.length) { %>
+            <ol class="leaderboard">
+              <% leaderboard.forEach(function (row, i) { %>
+                <li class="<%= row.user_id === user.id ? 'is-me' : '' %>">
+                  <span class="rank">#<%= i + 1 %></span>
+                  <span class="lb-name"><%= row.fullname || ('User ' + row.user_id) %></span>
+                  <span class="lb-points"><%= row.points %> XSP</span>
+                </li>
+              <% }); %>
+            </ol>
+          <% } else { %>
+            <p class="empty-state">No points yet for this period.</p>
+          <% } %>
+        </section>
+
+        <!-- History -->
+        <section class="card" aria-labelledby="history-title">
+          <h2 id="history-title">Points history</h2>
+          <% if (history.length) { %>
+            <ul class="xsp-history">
+              <% history.forEach(function (h) { %>
+                <li>
+                  <span><%= h.description || h.source_type %></span>
+                  <strong>+<%= h.amount %></strong>
+                  <small class="muted"><%= new Date(h.created_at).toLocaleString() %></small>
+                </li>
+              <% }); %>
+            </ul>
+          <% } else { %>
+            <p class="empty-state">No points awarded yet. Complete a mission to earn XSP.</p>
+          <% } %>
+        </section>
+      </div>
+
+      <!-- Bank details (payout readiness) -->
+      <section class="card" aria-labelledby="bank-title">
+        <h2 id="bank-title">Bank details for future payouts</h2>
+        <p class="muted">Optional. Saving details now prepares you for future payouts when withdrawals launch. Your account number is never shown in full. Withdrawals are not yet available.</p>
+        <% if (bankDetails) { %>
+          <p>Saved: <strong><%= bankDetails.bank_name %></strong> · <%= bankDetails.account_name %> · ••••<%= String(bankDetails.account_number || '').slice(-4) %></p>
+          <p class="muted">Update your details below if needed.</p>
+        <% } %>
+        <form method="post" action="/api/xsp/bank-details" class="form-stack">
+          <label>Bank name
+            <input type="text" name="bank_name" value="<%= bankDetails ? bankDetails.bank_name : '' %>" required>
+          </label>
+          <label>Account name
+            <input type="text" name="account_name" value="<%= bankDetails ? bankDetails.account_name : '' %>" required>
+          </label>
+          <label>Account number
+            <input type="text" name="account_number" inputmode="numeric" required>
+          </label>
+          <label class="consent">
+            <input type="checkbox" name="consent" required>
+            I consent to Prepium storing these payout details securely for future payouts.
+          </label>
+          <button type="submit" class="btn btn-primary">Save bank details</button>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

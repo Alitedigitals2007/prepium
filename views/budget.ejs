@@ -1,0 +1,141 @@
+<%- include('partials/head', { title: 'Prepium — Budget Tracker', user }) %>
+<body class="page-budget">
+  <%- include('partials/sidebar', { user, active: 'budget' }) %>
+  <%- include('partials/mobile-nav', { user, active: 'budget' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title"><i class="fas fa-wallet" aria-hidden="true"></i> Budget Tracker</h1>
+      </div>
+      <div class="topbar-right">
+        <a class="btn btn-ghost" href="/api/budget/export.csv"><i class="fas fa-download" aria-hidden="true"></i><span class="btn-label"> Export CSV</span></a>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <p class="muted">A personal record-keeping tool — not a bank account or wallet.</p>
+
+      <!-- Month nav -->
+      <section class="card budget-month-nav" aria-label="Month navigation">
+        <a class="btn btn-ghost" href="/budget?month=<%= prevMonth %>"><i class="fas fa-chevron-left" aria-hidden="true"></i></a>
+        <h2><%= monthLabel %></h2>
+        <a class="btn btn-ghost" href="/budget?month=<%= nextMonth %>"><i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+      </section>
+
+      <!-- Summary -->
+      <section class="budget-summary" aria-label="Monthly summary">
+        <div class="card stat-card">
+          <p class="stat-label">Income</p>
+          <p class="stat-value income">₦<%= Number(totals.income || 0).toLocaleString() %></p>
+        </div>
+        <div class="card stat-card">
+          <p class="stat-label">Spent</p>
+          <p class="stat-value expense">₦<%= Number(totals.expenses || 0).toLocaleString() %></p>
+        </div>
+        <div class="card stat-card">
+          <p class="stat-label">Balance</p>
+          <p class="stat-value <%= totals.balance >= 0 ? 'income' : 'expense' %>">₦<%= Number(totals.balance || 0).toLocaleString() %></p>
+        </div>
+      </section>
+
+      <!-- Monthly budget -->
+      <section class="card" aria-labelledby="budget-limit-title">
+        <h2 id="budget-limit-title">Monthly spending budget</h2>
+        <% if (monthlyLimit > 0) { %>
+          <div class="progress-bar" role="progressbar" aria-valuenow="<%= Math.min(100, Math.round(totals.expenses / monthlyLimit * 100)) %>" aria-valuemax="100">
+            <span style="width: <%= Math.min(100, Math.round(totals.expenses / monthlyLimit * 100)) %>%"></span>
+          </div>
+          <p class="muted">₦<%= Number(totals.expenses || 0).toLocaleString() %> of ₦<%= Number(monthlyLimit).toLocaleString() %> spent<%= totals.expenses > monthlyLimit ? ' — over budget!' : '' %></p>
+        <% } else { %>
+          <p class="muted">No monthly limit set yet.</p>
+        <% } %>
+        <form method="post" action="/api/budget/set-limit" class="form-inline">
+          <label>Monthly limit (₦)
+            <input type="number" name="amount" min="0" step="1" value="<%= monthlyLimit || '' %>" placeholder="e.g. 50000">
+          </label>
+          <input type="hidden" name="month" value="<%= monthKey %>">
+          <button type="submit" class="btn btn-secondary">Save limit</button>
+        </form>
+      </section>
+
+      <div class="budget-grid">
+        <!-- Add transaction -->
+        <section class="card" aria-labelledby="add-title">
+          <h2 id="add-title">Record transaction</h2>
+          <form method="post" action="/api/budget/add" class="form-stack">
+            <label>Type
+              <select name="type" required>
+                <option value="expense">Expense</option>
+                <option value="income">Income / allowance</option>
+              </select>
+            </label>
+            <label>Amount (₦)
+              <input type="number" name="amount" min="1" step="0.01" required placeholder="0">
+            </label>
+            <label>Category
+              <input type="text" name="category" list="budget-categories" placeholder="e.g. Feeding">
+              <datalist id="budget-categories">
+                <option value="Feeding"></option><option value="Transport"></option><option value="Accommodation"></option><option value="Academic"></option><option value="Data"></option><option value="Subscriptions"></option><option value="Personal"></option><option value="Allowance"></option><option value="Other"></option>
+              </datalist>
+            </label>
+            <label>Note
+              <input type="text" name="note" placeholder="What was this for?">
+            </label>
+            <button type="submit" class="btn btn-primary">Add transaction</button>
+          </form>
+        </section>
+
+        <!-- Category breakdown -->
+        <section class="card" aria-labelledby="breakdown-title">
+          <h2 id="breakdown-title">By category</h2>
+          <% if (byCategory.length) { %>
+            <ul class="budget-categories">
+              <% byCategory.forEach(function (c) { %>
+                <li>
+                  <span><%= c.category %></span>
+                  <div class="progress-bar"><span style="width: <%= c.pct %>%"></span></div>
+                  <strong>₦<%= Number(c.total).toLocaleString() %></strong>
+                </li>
+              <% }); %>
+            </ul>
+          <% } else { %>
+            <p class="empty-state">No spending recorded this month.</p>
+          <% } %>
+        </section>
+      </div>
+
+      <!-- Transactions -->
+      <section class="card" aria-labelledby="transactions-title">
+        <div class="section-head">
+          <h2 id="transactions-title">Transactions</h2>
+          <form method="get" action="/budget" class="form-inline">
+            <input type="hidden" name="month" value="<%= monthKey %>">
+            <input type="search" name="q" value="<%= searchQ || '' %>" placeholder="Search notes…" aria-label="Search transactions">
+            <button type="submit" class="btn btn-secondary">Search</button>
+          </form>
+        </div>
+        <% if (transactions.length) { %>
+          <ul class="budget-transactions">
+            <% transactions.forEach(function (t) { %>
+              <li>
+                <div>
+                  <strong><%= t.category || 'Uncategorised' %></strong>
+                  <% if (t.note) { %><span class="muted"> — <%= t.note %></span><% } %>
+                  <small class="muted"><%= new Date(t.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) %></small>
+                </div>
+                <span class="<%= t.type === 'income' ? 'income' : 'expense' %>"><%= t.type === 'income' ? '+' : '−' %>₦<%= Number(t.amount).toLocaleString() %></span>
+                <form method="post" action="/api/budget/delete/<%= t.id %>" onsubmit="return confirm('Delete this transaction?')">
+                  <button type="submit" class="btn btn-ghost btn-sm" aria-label="Delete transaction"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                </form>
+              </li>
+            <% }); %>
+          </ul>
+        <% } else { %>
+          <p class="empty-state">No transactions found<%= searchQ ? ' for "' + searchQ + '"' : '' %> this month.</p>
+        <% } %>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

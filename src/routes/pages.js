@@ -928,4 +928,391 @@ router.get('/', isAuth, async (req, res) => {
 });
 
 
+
+// ==================== Planner ====================
+router.get('/planner', isAuth, async (req, res) => {
+    try {
+        const uid = req.session.user.id;
+        const ym = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : new Date().toISOString().slice(0, 7);
+        const [year, monthIdx] = ym.split('-').map((n, i) => i === 1 ? parseInt(n, 10) - 1 : parseInt(n, 10));
+        const monthStart = new Date(Date.UTC(year, monthIdx, 1));
+        const monthEnd = new Date(Date.UTC(year, monthIdx + 1, 0, 23, 59, 59));
+        const fmt = (d) => d.toISOString().slice(0, 10);
+        const prevMonth = fmt(new Date(Date.UTC(year, monthIdx - 1, 1))).slice(0, 7);
+        const nextMonth = fmt(new Date(Date.UTC(year, monthIdx + 1, 1))).slice(0, 7);
+        const monthLabel = monthStart.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+        const weekdayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+        const todayName = weekdayNames[new Date().getDay()];
+
+        const [todayTasksRes, deadlinesRes, upcomingRes, readingTodayRes, readingAllRes, goalsRes, monthTasksRes, monthGoalsRes] = await Promise.all([
+            pool.query('SELECT * FROM daily_task_items WHERE user_id = $1 AND task_date = CURRENT_DATE ORDER BY created_at', [uid]),
+            pool.query('SELECT * FROM deadlines WHERE user_id = $1 AND due_date BETWEEN $2 AND $3 ORDER BY due_date, due_time', [uid, fmt(monthStart), fmt(monthEnd)]),
+            pool.query('SELECT * FROM deadlines WHERE user_id = $1 AND due_date >= CURRENT_DATE ORDER BY due_date, due_time LIMIT 8', [uid]),
+            pool.query('SELECT * FROM reading_timetables WHERE user_id = $1 AND day = $2 ORDER BY start_time', [uid, todayName]),
+            pool.query('SELECT * FROM reading_timetables WHERE user_id = $1 ORDER BY day, start_time', [uid]),
+            pool.query('SELECT * FROM personal_goals WHERE user_id = $1 AND is_completed = false ORDER BY target_date NULLS LAST LIMIT 8', [uid]),
+            pool.query('SELECT * FROM daily_task_items WHERE user_id = $1 AND task_date BETWEEN $2 AND $3 ORDER BY task_date', [uid, fmt(monthStart), fmt(monthEnd)]),
+            pool.query('SELECT * FROM personal_goals WHERE user_id = $1 AND target_date BETWEEN $2 AND $3', [uid, fmt(monthStart), fmt(monthEnd)])
+        ]);
+
+        // Calendar events keyed by YYYY-MM-DD
+        const eventsByDay = {};
+        const addEv = (key, kind, label) => { (eventsByDay[key] = eventsByDay[key] || []).push({ kind, label }); };
+        monthTasksRes.rows.forEach(t => addEv(fmt(new Date(t.task_date)), 'task', t.task_label));
+        deadlinesRes.rows.forEach(d => addEv(fmt(new Date(d.due_date)), 'deadline', d.title));
+        monthGoalsRes.rows.forEach(g => { if (g.target_date) addEv(fmt(new Date(g.target_date)), 'goal', g.goal); });
+        readingAllRes.rows.forEach(r => {
+            const targetDow = weekdayNames.indexOf(r.day);
+            if (targetDow < 0) return;
+            for (let d = new Date(monthStart); d <= monthEnd; d.setDate(d.getDate() + 1)) {
+                if (d.getUTCDay() === targetDow) addEv(fmt(d), 'reading', r.course || 'Reading');
+            }
+        });
+
+        // Build 6-week (Mon-first) grid
+        const firstDow = (monthStart.getUTCDay() + 6) % 7; // Monday = 0
+        const gridStart = new Date(monthStart); gridStart.setUTCDate(gridStart.getUTCDate() - firstDow);
+        const todayKey = fmt(new Date());
+        const calendarWeeks = [];
+        let week = [];
+        for (let i = 0; i < 42; i++) {
+            const d = new Date(gridStart); d.setUTCDate(d.getUTCDate() + i);
+            const key = fmt(d);
+            week.push({
+                date: key,
+                dayNum: d.getUTCDate(),
+                inMonth: d.getUTCMonth() === monthIdx,
+                isToday: key === todayKey,
+                events: eventsByDay[key] || []
+            });
+            if (week.length === 7) { calendarWeeks.push(week); week = []; }
+        }
+
+        let nextAction = null;
+        if (todayTasksRes.rows.some(t => !t.is_done)) {
+            const pending = todayTasksRes.rows.filter(t => !t.is_done).length;
+            nextAction = { title: 'Finish today\'s tasks', sub: pending + ' task' + (pending === 1 ? '' : 's') + ' still open', href: '/daily-task', cta: 'Open tasks' };
+        } else if (readingTodayRes.rows.length) {
+            nextAction = { title: 'Reading today: ' + readingTodayRes.rows[0].course, sub: readingTodayRes.rows.length + ' session(s) scheduled', href: '/reading-timetable', cta: 'View plan' };
+        } else if (upcomingRes.rows[0]) {
+            nextAction = { title: upcomingRes.rows[0].title, sub: 'Due ' + new Date(upcomingRes.rows[0].due_date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), href: '/deadlines', cta: 'See deadlines' };
+        }
+
+        res.render('planner', {
+            user: req.session.user,
+            todayTasks: todayTasksRes.rows,
+            upcomingDeadlines: upcomingRes.rows,
+            readingToday: readingTodayRes.rows,
+            goals: goalsRes.rows,
+            calendarWeeks,
+            monthLabel,
+            prevMonth,
+            nextMonth,
+            nextAction
+        });
+    } catch (err) { pageError(res, err); }
+});
+
+
+// ==================== XSP Rewards ====================
+async function xspMissionProgress(pool, uid, metric) {
+    try {
+        if (metric === 'study_minutes') {
+            const r = await pool.query('SELECT COALESCE(SUM(duration_minutes),0)::int AS n FROM study_sessions WHERE user_id = $1 AND session_date = CURRENT_DATE', [uid]);
+            return r.rows[0].n || 0;
+        }
+        if (metric === 'quiz') {
+            const r = await pool.query("SELECT COUNT(*)::int AS n FROM quiz_attempts WHERE user_id = $1 AND created_at::date = CURRENT_DATE AND submitted_at IS NOT NULL", [uid]);
+            return r.rows[0].n || 0;
+        }
+        if (metric === 'flashcards') {
+            const r = await pool.query('SELECT COUNT(*)::int AS n FROM flashcard_reviews WHERE user_id = $1 AND reviewed_at::date = CURRENT_DATE', [uid]);
+            return r.rows[0].n || 0;
+        }
+    } catch (e) { /* fall through */ }
+    return 0;
+}
+
+async function xspAutoClaim(pool, uid) {
+    const xpLib = require('../../lib/xp');
+    const today = new Date().toISOString().slice(0, 10);
+    const missions = (await pool.query('SELECT * FROM xsp_missions WHERE is_active = true ORDER BY sort_order, id')).rows;
+    const completions = (await pool.query('SELECT mission_id FROM xsp_mission_completions WHERE user_id = $1 AND period_date = CURRENT_DATE', [uid])).rows;
+    const doneSet = new Set(completions.map(c => c.mission_id));
+    for (const m of missions) {
+        if (doneSet.has(m.id)) continue;
+        const progress = await xspMissionProgress(pool, uid, m.metric);
+        if (progress >= (m.target || 1)) {
+            await xpLib.awardXP(pool, uid, m.xp_reward || 0, 'xsp_mission', m.slug + '_' + today, 'XSP mission: ' + m.title).catch(() => {});
+            await pool.query('INSERT INTO xsp_mission_completions (user_id, mission_id, period_date, progress, completed_at) VALUES ($1,$2,$3,$4,NOW()) ON CONFLICT DO NOTHING', [uid, m.id, today, progress]).catch(() => {});
+            doneSet.add(m.id);
+        }
+    }
+    return { missions, doneSet, today };
+}
+
+router.get('/xsp', isAuth, async (req, res) => {
+    try {
+        const uid = req.session.user.id;
+        const period = ['daily','weekly','monthly','all'].includes(req.query.period) ? req.query.period : 'weekly';
+        const schoolFilter = req.query.school === '1';
+        const { missions, doneSet } = await xspAutoClaim(pool, uid);
+
+        const enriched = [];
+        for (const m of missions) {
+            const progress = doneSet.has(m.id) ? (m.target || 0) : await xspMissionProgress(pool, uid, m.metric);
+            enriched.push({ ...m, progress, completed: doneSet.has(m.id) });
+        }
+
+        const me = (await pool.query('SELECT xp, university_id FROM users WHERE id = $1', [uid])).rows[0] || {};
+        const history = (await pool.query('SELECT amount, source_type, description, created_at FROM xp_ledger WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20', [uid])).rows;
+
+        let lbSql, lbParams = [];
+        if (period === 'all') {
+            if (schoolFilter && me.university_id) {
+                lbSql = 'SELECT id AS user_id, xp AS points, fullname FROM users WHERE xp > 0 AND university_id = $1 ORDER BY points DESC LIMIT 20';
+                lbParams = [me.university_id];
+            } else {
+                lbSql = 'SELECT id AS user_id, xp AS points, fullname FROM users WHERE xp > 0 ORDER BY points DESC LIMIT 20';
+            }
+        } else {
+            const range = period === 'daily' ? "l.created_at::date = CURRENT_DATE" : period === 'weekly' ? "l.created_at >= CURRENT_DATE - INTERVAL '7 days'" : "l.created_at >= CURRENT_DATE - INTERVAL '30 days'";
+            lbSql = 'SELECT l.user_id, SUM(l.amount)::int AS points, u.fullname FROM xp_ledger l JOIN users u ON u.id = l.user_id WHERE ' + range;
+            lbParams = [];
+            if (schoolFilter && me.university_id) { lbSql += ' AND u.university_id = $1'; lbParams = [me.university_id]; }
+            lbSql += ' GROUP BY l.user_id, u.fullname ORDER BY points DESC LIMIT 20';
+        }
+        const leaderboard = (await pool.query(lbSql, lbParams)).rows;
+
+        const bankRes = await pool.query('SELECT bank_name, account_name, account_number FROM user_bank_details WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1', [uid]).catch(() => ({ rows: [] }));
+
+        res.render('xsp', {
+            user: req.session.user,
+            balance: me.xp || 0,
+            missions: enriched,
+            history,
+            leaderboard,
+            period,
+            schoolFilter,
+            bankDetails: bankRes.rows[0] || null
+        });
+    } catch (err) { pageError(res, err); }
+});
+
+router.post('/api/xsp/claim', isAuth, async (req, res) => {
+    try {
+        await xspAutoClaim(pool, req.session.user.id);
+        res.redirect('/xsp');
+    } catch (err) { pageError(res, err); }
+});
+
+router.post('/api/xsp/bank-details', isAuth, async (req, res) => {
+    try {
+        const uid = req.session.user.id;
+        const bank_name = String(req.body.bank_name || '').trim().slice(0, 80);
+        const account_name = String(req.body.account_name || '').trim().slice(0, 80);
+        const account_number = String(req.body.account_number || '').replace(/[^0-9]/g, '').slice(-4);
+        const consent = req.body.consent === 'on' || req.body.consent === 'true';
+        if (!bank_name || !account_name || account_number.length !== 4 || !consent) return res.status(400).send('Please complete all fields and give consent.');
+        await pool.query(
+            'INSERT INTO user_bank_details (user_id, bank_name, account_name, account_number, consent_given, consent_at) VALUES ($1,$2,$3,$4,true,NOW())',
+            [uid, bank_name, account_name, account_number]
+        );
+        res.redirect('/xsp');
+    } catch (err) { pageError(res, err); }
+});
+
+
+// ==================== Budget Tracker ====================
+async function ensureBudgetsTable() {
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS budgets (
+            user_id INTEGER NOT NULL,
+            month VARCHAR(7) NOT NULL,
+            amount NUMERIC NOT NULL DEFAULT 0,
+            updated_at TIMESTAMP DEFAULT NOW(),
+            PRIMARY KEY (user_id, month)
+        )`);
+}
+
+router.get('/budget', isAuth, async (req, res) => {
+    try {
+        const uid = req.session.user.id;
+        const monthKey = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : new Date().toISOString().slice(0, 7);
+        const [year, monthIdx] = monthKey.split('-').map((n, i) => i === 1 ? parseInt(n, 10) - 1 : parseInt(n, 10));
+        const monthStart = new Date(Date.UTC(year, monthIdx, 1));
+        const monthEnd = new Date(Date.UTC(year, monthIdx + 1, 0, 23, 59, 59));
+        const fmt = (d) => d.toISOString().slice(0, 10);
+        const prevMonth = fmt(new Date(Date.UTC(year, monthIdx - 1, 1))).slice(0, 7);
+        const nextMonth = fmt(new Date(Date.UTC(year, monthIdx + 1, 1))).slice(0, 7);
+        const monthLabel = monthStart.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+        const searchQ = String(req.query.q || '').trim();
+
+        const params = [uid, fmt(monthStart), fmt(monthEnd)];
+        let txSql = 'SELECT * FROM expenses WHERE user_id = $1 AND created_at::date BETWEEN $2 AND $3';
+        if (searchQ) {
+            params.push('%' + searchQ.toLowerCase() + '%');
+            txSql += ' AND (LOWER(note) LIKE $' + params.length + ' OR LOWER(category) LIKE $' + params.length + ')';
+        }
+        txSql += ' ORDER BY created_at DESC LIMIT 100';
+
+        const [txRes, totalsRes, catRes] = await Promise.all([
+            pool.query(txSql, params),
+            pool.query("SELECT COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END),0) AS income, COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END),0) AS expenses FROM expenses WHERE user_id = $1 AND created_at::date BETWEEN $2 AND $3", [uid, fmt(monthStart), fmt(monthEnd)]),
+            pool.query("SELECT category, SUM(amount) AS total, COUNT(*)::int AS count FROM expenses WHERE user_id = $1 AND type = 'expense' AND created_at::date BETWEEN $2 AND $3 GROUP BY category ORDER BY total DESC", [uid, fmt(monthStart), fmt(monthEnd)])
+        ]);
+        const totals = {
+            income: parseFloat(totalsRes.rows[0].income) || 0,
+            expenses: parseFloat(totalsRes.rows[0].expenses) || 0
+        };
+        totals.balance = totals.income - totals.expenses;
+        const maxCat = catRes.rows.length ? parseFloat(catRes.rows[0].total) : 0;
+        const byCategory = catRes.rows.map(c => ({ ...c, pct: maxCat > 0 ? Math.round(parseFloat(c.total) / maxCat * 100) : 0 }));
+
+        await ensureBudgetsTable();
+        const limitRes = await pool.query('SELECT amount FROM budgets WHERE user_id = $1 AND month = $2', [uid, monthKey]);
+
+        res.render('budget', {
+            user: req.session.user,
+            monthKey, monthLabel, prevMonth, nextMonth,
+            totals, byCategory,
+            transactions: txRes.rows,
+            monthlyLimit: limitRes.rows[0] ? parseFloat(limitRes.rows[0].amount) : 0,
+            searchQ
+        });
+    } catch (err) { pageError(res, err); }
+});
+
+router.post('/api/budget/add', isAuth, async (req, res) => {
+    try {
+        const uid = req.session.user.id;
+        const type = req.body.type === 'income' ? 'income' : 'expense';
+        const amount = parseFloat(req.body.amount);
+        const category = String(req.body.category || 'Other').trim().slice(0, 60) || 'Other';
+        const note = String(req.body.note || '').trim().slice(0, 200);
+        if (!Number.isFinite(amount) || amount <= 0) return res.status(400).send('Enter a valid amount.');
+        await pool.query('INSERT INTO expenses (user_id, amount, category, type, note) VALUES ($1,$2,$3,$4,$5)', [uid, amount, category, type, note]);
+        res.redirect('/budget');
+    } catch (err) { pageError(res, err); }
+});
+
+router.post('/api/budget/delete/:id', isAuth, async (req, res) => {
+    try {
+        await pool.query('DELETE FROM expenses WHERE id = $1 AND user_id = $2', [parseInt(req.params.id, 10), req.session.user.id]);
+        res.redirect('/budget');
+    } catch (err) { pageError(res, err); }
+});
+
+router.post('/api/budget/set-limit', isAuth, async (req, res) => {
+    try {
+        const uid = req.session.user.id;
+        const month = /^\d{4}-\d{2}$/.test(req.body.month || '') ? req.body.month : new Date().toISOString().slice(0, 7);
+        const amount = parseFloat(req.body.amount) || 0;
+        await ensureBudgetsTable();
+        await pool.query('INSERT INTO budgets (user_id, month, amount) VALUES ($1,$2,$3) ON CONFLICT (user_id, month) DO UPDATE SET amount = EXCLUDED.amount, updated_at = NOW()', [uid, month, amount]);
+        res.redirect('/budget?month=' + month);
+    } catch (err) { pageError(res, err); }
+});
+
+router.get('/api/budget/export.csv', isAuth, async (req, res) => {
+    try {
+        const rows = (await pool.query('SELECT created_at, type, category, amount, note FROM expenses WHERE user_id = $1 ORDER BY created_at DESC', [req.session.user.id])).rows;
+        const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        const lines = ['Date,Type,Category,Amount,Note'].concat(rows.map(r => [new Date(r.created_at).toISOString().slice(0, 10), r.type, r.category, r.amount, r.note].map(esc).join(',')));
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', 'attachment; filename="budget-export.csv"');
+        res.send(lines.join('\n'));
+    } catch (err) { pageError(res, err); }
+});
+
+
+
+// ==================== Career Profile ====================
+async function ensureCareerTable() {
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS career_profiles (
+            user_id INTEGER PRIMARY KEY,
+            skills TEXT DEFAULT '',
+            interests TEXT DEFAULT '',
+            projects TEXT DEFAULT '',
+            achievements TEXT DEFAULT '',
+            certificates TEXT DEFAULT '',
+            volunteer TEXT DEFAULT '',
+            career_interests TEXT DEFAULT '',
+            updated_at TIMESTAMP DEFAULT NOW()
+        )`);
+}
+
+router.get('/career', isAuth, async (req, res) => {
+    try {
+        await ensureCareerTable();
+        const r = await pool.query('SELECT * FROM career_profiles WHERE user_id = $1', [req.session.user.id]);
+        res.render('career', { user: req.session.user, profile: r.rows[0] || {} });
+    } catch (err) { pageError(res, err); }
+});
+
+router.post('/api/career/save', isAuth, async (req, res) => {
+    try {
+        const uid = req.session.user.id;
+        await ensureCareerTable();
+        const clean = (v, max) => String(v || '').trim().slice(0, max);
+        const fields = {
+            skills: clean(req.body.skills, 1000),
+            interests: clean(req.body.interests, 1000),
+            projects: clean(req.body.projects, 2000),
+            achievements: clean(req.body.achievements, 2000),
+            certificates: clean(req.body.certificates, 2000),
+            volunteer: clean(req.body.volunteer, 2000),
+            career_interests: clean(req.body.career_interests, 1000)
+        };
+        await pool.query(
+            `INSERT INTO career_profiles (user_id, skills, interests, projects, achievements, certificates, volunteer, career_interests)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+             ON CONFLICT (user_id) DO UPDATE SET skills = EXCLUDED.skills, interests = EXCLUDED.interests, projects = EXCLUDED.projects, achievements = EXCLUDED.achievements, certificates = EXCLUDED.certificates, volunteer = EXCLUDED.volunteer, career_interests = EXCLUDED.career_interests, updated_at = NOW()`,
+            [uid, fields.skills, fields.interests, fields.projects, fields.achievements, fields.certificates, fields.volunteer, fields.career_interests]
+        );
+        res.redirect('/career');
+    } catch (err) { pageError(res, err); }
+});
+
+
+
+// ==================== Global Search page ====================
+router.get('/search', isAuth, async (req, res) => {
+    try {
+        const q = String(req.query.q || '').trim();
+        const results = [];
+        if (q.length >= 1) {
+            const pattern = '%' + q.toLowerCase() + '%';
+            const push = (title, url, icon, category) => {
+                if (title && String(title).toLowerCase().includes(q.toLowerCase())) {
+                    results.push({ title: String(title), url, icon, category });
+                }
+            };
+            const run = async (sql, makeUrl, icon, category) => {
+                try {
+                    const r = await pool.query(sql, [pattern]);
+                    r.rows.forEach(row => push(row.title, makeUrl(row), icon, category));
+                } catch (e) { /* skip */ }
+            };
+            await run('SELECT id, course_name AS title FROM study_courses WHERE course_name ILIKE $1 LIMIT 10', r => '/study?course=' + r.id, 'fa-book', 'Courses');
+            await run('SELECT id, subtopic_name AS title FROM study_subtopics WHERE subtopic_name ILIKE $1 LIMIT 10', r => '/study/subtopic/' + r.id, 'fa-layer-group', 'Subtopics');
+            await run('SELECT id, fullname AS title FROM users WHERE (fullname ILIKE $1 OR email ILIKE $1) LIMIT 10', () => '/settings/profile', 'fa-user', 'People');
+            await run('SELECT id, title FROM materials WHERE title ILIKE $1 LIMIT 10', () => '/materials', 'fa-file-alt', 'Materials');
+            await run('SELECT id, title FROM quizzes WHERE title ILIKE $1 LIMIT 10', () => '/study/quizzes', 'fa-list-check', 'Quizzes');
+            await run('SELECT id, name AS title FROM flashcard_decks WHERE name ILIKE $1 LIMIT 10', () => '/study/flashcards', 'fa-layer-group', 'Flashcard decks');
+            await run('SELECT id, title FROM library_items WHERE title ILIKE $1 LIMIT 10', () => '/library/personal', 'fa-book-open', 'Library');
+            await run('SELECT id, title FROM deadlines WHERE title ILIKE $1 LIMIT 10', () => '/deadlines', 'fa-calendar-check', 'Deadlines');
+            await run('SELECT id, goal AS title FROM personal_goals WHERE goal ILIKE $1 LIMIT 10', () => '/daily-task', 'fa-bullseye', 'Goals');
+            await run('SELECT id, exam_title AS title FROM exam_prep_plans WHERE exam_title ILIKE $1 LIMIT 10', () => '/exam-prep', 'fa-file-alt', 'Exam prep plans');
+        }
+        const groupsMap = {};
+        results.forEach(r => { (groupsMap[r.category] = groupsMap[r.category] || []).push(r); });
+        const groups = Object.keys(groupsMap).map(category => ({ category, items: groupsMap[category] }));
+        res.render('search', { user: req.session.user, q, groups });
+    } catch (err) { pageError(res, err); }
+});
+
+
 module.exports = router;

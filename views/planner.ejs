@@ -1,0 +1,164 @@
+<%- include('partials/head', { title: 'Prepium — Planner', user }) %>
+<body class="page-planner">
+  <%- include('partials/sidebar', { user, active: 'planner' }) %>
+  <%- include('partials/mobile-nav', { user, active: 'planner' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title"><i class="fas fa-calendar-days" aria-hidden="true"></i> Planner</h1>
+      </div>
+      <div class="topbar-right">
+        <a href="/daily-task" class="btn btn-ghost"><i class="fas fa-tasks" aria-hidden="true"></i><span class="btn-label"> Today</span></a>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <!-- Quick access -->
+      <section class="card" aria-label="Planner tools">
+        <div class="planner-quick">
+          <a href="/reading-timetable" class="planner-quick-item"><i class="fas fa-book-open"></i><span>Reading Plan</span></a>
+          <a href="/daily-task" class="planner-quick-item"><i class="fas fa-tasks"></i><span>Tasks</span></a>
+          <a href="/deadlines" class="planner-quick-item"><i class="fas fa-clock"></i><span>Deadlines</span></a>
+          <a href="/timetable" class="planner-quick-item"><i class="fas fa-table-cells-large"></i><span>Timetable</span></a>
+        </div>
+      </section>
+
+      <% if (typeof nextAction !== 'undefined' && nextAction) { %>
+      <section class="card planner-next" aria-label="Next action">
+        <p class="planner-next-label">Next up</p>
+        <h2><%= nextAction.title %></h2>
+        <p><%= nextAction.sub %></p>
+        <a class="btn btn-primary" href="<%= nextAction.href %>"><%= nextAction.cta %></a>
+      </section>
+      <% } %>
+
+      <div class="planner-grid">
+        <!-- Today -->
+        <section class="card" aria-labelledby="today-title">
+          <h2 id="today-title">Today's tasks</h2>
+          <% if (todayTasks.length) { %>
+            <ul class="task-list">
+              <% todayTasks.forEach(function (t) { %>
+                <li class="task-item">
+                  <input type="checkbox" data-task-id="<%= t.id %>" <%= t.is_done ? 'checked' : '' %> aria-label="Mark task done">
+                  <span class="<%= t.is_done ? 'task-done' : '' %>"><%= t.task_label %></span>
+                  <% if (t.task_type) { %><small class="task-type"><%= t.task_type %></small><% } %>
+                </li>
+              <% }); %>
+            </ul>
+          <% } else { %>
+            <p class="empty-state">No tasks for today. <a href="/daily-task">Plan today</a></p>
+          <% } %>
+        </section>
+
+        <!-- Reading today -->
+        <section class="card" aria-labelledby="reading-title">
+          <h2 id="reading-title">Reading plan today</h2>
+          <% if (readingToday.length) { %>
+            <ul class="reading-list">
+              <% readingToday.forEach(function (r) { %>
+                <li>
+                  <strong><%= r.course %></strong>
+                  <% if (r.course_code) { %><span class="muted">(<%= r.course_code %>)</span><% } %>
+                  <% if (r.start_time && r.end_time) { %><span class="muted"> · <%= String(r.start_time).slice(0,5) %>–<%= String(r.end_time).slice(0,5) %></span><% } %>
+                </li>
+              <% }); %>
+            </ul>
+          <% } else { %>
+            <p class="empty-state">No reading sessions today. <a href="/reading-timetable">View week</a></p>
+          <% } %>
+        </section>
+
+        <!-- Deadlines -->
+        <section class="card" aria-labelledby="deadlines-title">
+          <h2 id="deadlines-title">Upcoming deadlines</h2>
+          <% if (upcomingDeadlines.length) { %>
+            <ul class="deadline-list">
+              <% upcomingDeadlines.forEach(function (d) { %>
+                <li>
+                  <span><%= d.title %></span>
+                  <small class="muted"><%= new Date(d.due_date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) %><% if (d.due_time) { %> · <%= String(d.due_time).slice(0,5) %><% } %></small>
+                </li>
+              <% }); %>
+            </ul>
+          <% } else { %>
+            <p class="empty-state">No upcoming deadlines. <a href="/deadlines">Add one</a></p>
+          <% } %>
+        </section>
+
+        <!-- Goals -->
+        <section class="card" aria-labelledby="goals-title">
+          <h2 id="goals-title">Personal goals</h2>
+          <% if (goals.length) { %>
+            <ul class="goal-list">
+              <% goals.forEach(function (g) { %>
+                <li>
+                  <span><%= g.goal %></span>
+                  <% if (g.target_date) { %><small class="muted">by <%= new Date(g.target_date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) %></small><% } %>
+                </li>
+              <% }); %>
+            </ul>
+          <% } else { %>
+            <p class="empty-state">No goals yet. <a href="/daily-task">Set a goal</a></p>
+          <% } %>
+        </section>
+      </div>
+
+      <!-- Calendar -->
+      <section class="card planner-calendar" aria-labelledby="calendar-title">
+        <div class="planner-calendar-head">
+          <a class="btn btn-ghost" href="/planner?month=<%= prevMonth %>"><i class="fas fa-chevron-left" aria-hidden="true"></i></a>
+          <h2 id="calendar-title"><%= monthLabel %></h2>
+          <a class="btn btn-ghost" href="/planner?month=<%= nextMonth %>"><i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+        </div>
+        <table class="calendar-table">
+          <thead>
+            <tr><% ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach(function (d) { %><th scope="col"><%= d %></th><% }); %></tr>
+          </thead>
+          <tbody>
+            <% calendarWeeks.forEach(function (week) { %>
+              <tr>
+                <% week.forEach(function (day) { %>
+                  <td class="calendar-day<%= day.inMonth ? '' : ' is-outside' %><%= day.isToday ? ' is-today' : '' %>">
+                    <span class="calendar-day-num"><%= day.dayNum %></span>
+                    <% if (day.events.length) { %>
+                      <ul class="calendar-events">
+                        <% day.events.slice(0, 3).forEach(function (ev) { %>
+                          <li class="ev-<%= ev.kind %>"><span class="ev-dot"></span><%= ev.label %></li>
+                        <% }); %>
+                        <% if (day.events.length > 3) { %><li class="ev-more">+<%= day.events.length - 3 %> more</li><% } %>
+                      </ul>
+                    <% } %>
+                  </td>
+                <% }); %>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+        <ul class="calendar-legend">
+          <li><span class="ev-dot ev-task"></span> Tasks</li>
+          <li><span class="ev-dot ev-deadline"></span> Deadlines</li>
+          <li><span class="ev-dot ev-reading"></span> Reading</li>
+          <li><span class="ev-dot ev-goal"></span> Goals</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    document.querySelectorAll('[data-task-id]').forEach(function (box) {
+      box.addEventListener('change', async function () {
+        try {
+          await fetch('/api/daily-task/task/toggle', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: box.dataset.taskId })
+          });
+          box.nextElementSibling?.classList.toggle('task-done', box.checked);
+        } catch (e) { box.checked = !box.checked; }
+      });
+    });
+  </script>
+</body>
+</html>
