@@ -6208,6 +6208,249 @@ app.get('/api/forums', isAuth, async (req, res) => {
 });
 
 
+
+// ===== Legacy CBT quiz flow (setup-test → lobby → exam → result) =====
+app.get('/setup-test', isStudent, async (req, res) => {
+    try {
+        const result = await pool.query(`
+            SELECT b.id, b.name, COUNT(q.id) AS total_questions
+            FROM question_banks b
+            LEFT JOIN questions q ON q.bank_id = b.id
+            GROUP BY b.id, b.name
+            ORDER BY b.name ASC`);
+        res.render('setup-test', { user: req.session.user, subjects: result.rows });
+    } catch (err) {
+        console.error('Setup Error:', err.message);
+        res.redirect('/dashboard');
+    }
+});
+
+app.post('/start-quiz', isStudent, async (req, res) => {
+    try {
+        const { subject_ids, duration } = req.body;
+        const selectedIds = Array.isArray(subject_ids) ? subject_ids : (subject_ids ? [subject_ids] : []);
+        let summary = [];
+        let totalQs = 0;
+        for (const id of selectedIds) {
+            const count = parseInt(req.body['questions_' + id], 10) || 0;
+            if (count > 0) {
+                const r = await pool.query('SELECT name FROM question_banks WHERE id = $1', [id]);
+                if (r.rows[0]) { summary.push({ name: r.rows[0].name, count: count, id: id }); totalQs += count; }
+            }
+        }
+        if (!summary.length) return res.redirect('/setup-test');
+        req.session.tempQuiz = { summary: summary, duration: parseInt(duration, 10) || 30, totalQs: totalQs };
+        req.session.save(() => res.render('quiz-lobby', { user: req.session.user, setup: req.session.tempQuiz }));
+    } catch (err) {
+        res.redirect('/setup-test');
+    }
+});
+
+function mapQuestionForQuiz(q, subjectName) {
+    let opts = q.options || [];
+    if (typeof opts === 'string') { try { opts = JSON.parse(opts); } catch (e) { opts = []; } }
+    let arr = [];
+    if (Array.isArray(opts)) arr = opts;
+    else if (opts && typeof opts === 'object') arr = [opts.a, opts.b, opts.c, opts.d].filter(v => v != null);
+    arr = arr.map(o => {
+        if (o && typeof o === 'object') return String(o.text != null ? o.text : (o.label != null ? o.label : (o.value != null ? o.value : '')));
+        return String(o);
+    });
+    let correct = String(q.correct_answer || '').trim();
+    let letter = '';
+    if (/^[a-d]$/i.test(correct)) letter = correct.toLowerCase();
+    else {
+        const idx = arr.findIndex(o => String(o).trim().toLowerCase() === correct.toLowerCase());
+        if (idx >= 0 && idx < 4) letter = 'abcd'[idx];
+    }
+    return {
+        question_text: q.stem || q.question_text || '',
+        option_a: arr[0] || '', option_b: arr[1] || '', option_c: arr[2] || '', option_d: arr[3] || '',
+        correctAnswer: letter,
+        explanation: q.explanation || '',
+        hint: q.hint || '',
+        subject_name: subjectName || 'Examination',
+        bank_id: q.bank_id
+    };
+}
+
+app.post('/live-exam', isStudent, async (req, res) => {
+    try {
+        const setup = req.session.tempQuiz;
+        if (!setup) return res.redirect('/setup-test');
+        let allQuestions = [];
+        for (const s of setup.summary) {
+            const result = await pool.query(
+                'SELECT q.*, b.name AS bank_name FROM questions q JOIN question_banks b ON b.id = q.bank_id WHERE q.bank_id = $1 ORDER BY RANDOM() LIMIT $2',
+                [s.id, s.count]);
+            result.rows.forEach(q => allQuestions.push(mapQuestionForQuiz(q, q.bank_name)));
+        }
+        if (!allQuestions.length) return res.redirect('/setup-test?error=' + encodeURIComponent('No questions available in the selected banks yet.'));
+        const duration = parseInt(setup.duration, 10) || 30;
+        req.session.activeQuiz = {
+            questions: allQuestions,
+            startTime: new Date(),
+            duration: duration,
+            endTime: new Date(Date.now() + duration * 60000)
+        };
+        const clientQuiz = {
+            questions: allQuestions.map(q => ({ question_text: q.question_text, option_a: q.option_a, option_b: q.option_b, option_c: q.option_c, option_d: q.option_d, subject_name: q.subject_name })),
+            endTime: req.session.activeQuiz.endTime
+        };
+        req.session.save(() => res.render('quiz-page', { user: req.session.user, quiz: clientQuiz }));
+    } catch (err) {
+        console.error(err);
+        res.redirect('/dashboard');
+    }
+});
+
+app.post('/submit-exam', isStudent, async (req, res) => {
+    try {
+        if (!req.session.activeQuiz || !req.session.activeQuiz.questions) return res.redirect('/dashboard');
+        let userAnswers = [];
+        try { userAnswers = JSON.parse(req.body.answers || '[]'); } catch (e) { userAnswers = []; }
+        const quizData = req.session.activeQuiz.questions;
+        const timeUsed = req.body.timeUsed || '00:00';
+        let score = 0;
+        const subjectStats = {};
+        const results = quizData.map((q, index) => {
+            const userChoice = String(userAnswers[index] || '').toLowerCase();
+            const isCorrect = userChoice !== '' && userChoice === String(q.correctAnswer || '').toLowerCase();
+            if (isCorrect) score++;
+            const sName = q.subject_name || 'Examination';
+            if (!subjectStats[sName]) subjectStats[sName] = { correct: 0, total: 0 };
+            subjectStats[sName].total++;
+            if (isCorrect) subjectStats[sName].correct++;
+            return Object.assign({}, q, { userChoice: userChoice, isCorrect: isCorrect });
+        });
+        const totalQuestions = quizData.length;
+        const percentage = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
+        try {
+            await pool.query(
+                'INSERT INTO quiz_results (user_id, subject_id, score, total_questions, percentage, time_taken) VALUES ($1,$2,$3,$4,$5,$6)',
+                [req.session.user.id, null, score, totalQuestions, percentage, String(timeUsed)]);
+        } catch (dbErr) {
+            console.error('Quiz save error:', dbErr.message);
+        }
+        delete req.session.activeQuiz;
+        res.render('quiz-result', {
+            user: req.session.user,
+            score: score,
+            total: totalQuestions,
+            percentage: percentage,
+            subjectStats: subjectStats,
+            results: results,
+            timeUsed: timeUsed
+        });
+    } catch (err) {
+        console.error('Submit Error:', err);
+        res.redirect('/dashboard');
+    }
+});
+
+// ===== Renaissance mock exams =====
+app.get('/renaissance', isAuth, async (req, res) => {
+    try {
+        const uid = req.session.user.id;
+        const examsRes = await pool.query(
+            "SELECT e.*, (SELECT COUNT(*) FROM renaissance_questions q WHERE q.exam_id = e.id) AS question_count FROM renaissance_exams e WHERE e.status = 'published' OR e.status IS NULL ORDER BY e.created_at DESC");
+        const myAttempts = (await pool.query('SELECT * FROM renaissance_attempts WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50', [uid])).rows;
+        const exams = examsRes.rows.map(ex => {
+            const mine = myAttempts.filter(a => a.exam_id === ex.id);
+            return Object.assign({}, ex, { my_attempts: mine.length, my_attempt_list: mine });
+        });
+        res.render('renaissance', { user: req.session.user, exams: exams, attempts: myAttempts, groupLink: '' });
+    } catch (err) {
+        console.error(err);
+        res.redirect('/dashboard');
+    }
+});
+
+app.get('/renaissance/exam/:id', isAuth, async (req, res) => {
+    try {
+        const examId = parseInt(req.params.id, 10);
+        const exRes = await pool.query('SELECT * FROM renaissance_exams WHERE id = $1', [examId]);
+        if (!exRes.rows[0]) return res.status(404).send('Exam not found');
+        const exam = exRes.rows[0];
+        const qs = (await pool.query('SELECT id, question_type, question_text, options, explanation FROM renaissance_questions WHERE exam_id = $1 ORDER BY id', [examId])).rows;
+        const att = await pool.query(
+            "INSERT INTO renaissance_attempts (user_id, exam_id, status, started_at, total) VALUES ($1,$2,'in_progress',NOW(),$3) RETURNING id",
+            [req.session.user.id, examId, qs.length]);
+        const remainingSeconds = (parseInt(exam.duration_minutes, 10) || 30) * 60;
+        res.render('renaissance-exam', { user: req.session.user, exam: exam, questions: qs, remainingSeconds: remainingSeconds, attemptId: att.rows[0].id });
+    } catch (err) {
+        console.error(err);
+        res.redirect('/renaissance');
+    }
+});
+
+app.post('/renaissance/exam/:id/submit', isAuth, async (req, res) => {
+    try {
+        const examId = parseInt(req.params.id, 10);
+        const attemptId = parseInt(req.body.attemptId, 10);
+        const answers = req.body.answers || {};
+        if (!attemptId) return res.status(400).json({ error: 'Missing attempt' });
+        const qs = (await pool.query('SELECT * FROM renaissance_questions WHERE exam_id = $1', [examId])).rows;
+        let score = 0;
+        qs.forEach(q => {
+            const given = String(answers[q.id] != null ? answers[q.id] : '').trim().toLowerCase();
+            const correct = String(q.correct_answer || '').trim().toLowerCase();
+            let ok = given !== '' && given === correct;
+            if (!ok && Array.isArray(q.options) && given !== '') {
+                const idx = q.options.findIndex(o => String(o).trim().toLowerCase() === given);
+                if (idx >= 0 && idx < 4 && 'abcd'[idx] === correct) ok = true;
+            }
+            if (ok) score++;
+        });
+        const total = qs.length;
+        const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
+        const attRes = await pool.query('SELECT started_at FROM renaissance_attempts WHERE id = $1 AND user_id = $2', [attemptId, req.session.user.id]);
+        let timeTaken = null;
+        if (attRes.rows[0] && attRes.rows[0].started_at) {
+            timeTaken = Math.round((Date.now() - new Date(attRes.rows[0].started_at).getTime()) / 1000);
+        }
+        await pool.query(
+            "UPDATE renaissance_attempts SET score = $1, total = $2, percentage = $3, answers = $4, time_taken = $5, status = 'submitted', submitted_at = NOW() WHERE id = $6 AND user_id = $7",
+            [score, total, percentage, JSON.stringify(answers), timeTaken, attemptId, req.session.user.id]);
+        res.json({ success: true, attemptId: attemptId });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: 'Submission failed' });
+    }
+});
+
+app.get('/renaissance/result/:id', isAuth, async (req, res) => {
+    try {
+        const attRes = await pool.query('SELECT * FROM renaissance_attempts WHERE id = $1 AND user_id = $2', [req.params.id, req.session.user.id]);
+        if (!attRes.rows[0]) return res.status(404).send('Result not found');
+        const attempt = attRes.rows[0];
+        const exRes = await pool.query('SELECT * FROM renaissance_exams WHERE id = $1', [attempt.exam_id]);
+        const examRow = exRes.rows[0] || {};
+        const canView = !!(examRow.results_released || examRow.show_results_immediately);
+        const qs = (await pool.query('SELECT * FROM renaissance_questions WHERE exam_id = $1 ORDER BY id', [attempt.exam_id])).rows;
+        res.render('renaissance-result', { user: req.session.user, attempt: attempt, exam: examRow, canView: canView, questions: qs });
+    } catch (err) {
+        console.error(err);
+        res.redirect('/renaissance');
+    }
+});
+
+app.get('/admin/renaissance', isAdmin, async (req, res) => {
+    try {
+        const exams = (await pool.query(
+            "SELECT e.*, (SELECT COUNT(*) FROM renaissance_questions q WHERE q.exam_id = e.id) AS question_count, (SELECT COUNT(*) FROM renaissance_attempts a WHERE a.exam_id = e.id) AS attempt_count FROM renaissance_exams e ORDER BY e.created_at DESC")).rows;
+        const attempts = (await pool.query(
+            "SELECT a.*, u.fullname AS student_name, e.title AS exam_title FROM renaissance_attempts a LEFT JOIN users u ON u.id = a.user_id LEFT JOIN renaissance_exams e ON e.id = a.exam_id ORDER BY a.created_at DESC LIMIT 50")).rows;
+        res.render('admin/renaissance', { user: req.session.user, exams: exams, attempts: attempts, groupLinkJSON: JSON.stringify('') });
+    } catch (err) {
+        console.error(err);
+        res.status(500).send('Error loading Renaissance admin');
+    }
+});
+
+app.get('/admin/daily-manage', isAdmin, (req, res) => res.redirect('/admin/daily'));
+
+
 // Offline sync API (spec 14.1): processes queued actions idempotently.
 app.post('/api/offline/sync', isAuth, async (req, res) => {
   try {

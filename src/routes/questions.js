@@ -62,12 +62,16 @@ router.post('/question-banks/:id/generate', isAuth, rateLimit(12, 60000), async 
             materials = mats.rows;
         }
 
-        if (materials.length === 0) return res.status(400).json({ error: 'No source materials available' });
-
         let context = '';
-        for (const mat of materials) {
-            const chunks = await pool.query('SELECT content FROM document_chunks WHERE material_id = $1 ORDER BY chunk_index LIMIT 30', [mat.id]);
-            context += chunks.rows.map(c => c.content).join('\n\n');
+        if (materials.length === 0) {
+            const topic = String(req.body.topic || bank.rows[0].name || '').trim();
+            if (!topic) return res.status(400).json({ error: 'No source materials available. Upload a material or provide a topic.' });
+            context = 'Generate questions covering the topic: ' + topic;
+        } else {
+            for (const mat of materials) {
+                const chunks = await pool.query('SELECT content FROM document_chunks WHERE material_id = $1 ORDER BY chunk_index LIMIT 30', [mat.id]);
+                context += chunks.rows.map(c => c.content).join('\n\n');
+            }
         }
 
         const targetCount = Math.min(count || 10, 20);
@@ -97,17 +101,20 @@ Return JSON array of questions with this structure:
 
         let questions = [];
         try {
-            questions = JSON.parse(aiRes.text.trim());
+            const parsed = JSON.parse(aiRes.text.trim());
+            if (Array.isArray(parsed)) questions = parsed;
+            else if (parsed && typeof parsed === 'object') questions = parsed.items || parsed.questions || Object.values(parsed).find(v => Array.isArray(v)) || [];
         } catch {
             return res.json({ success: false, error: 'Invalid AI response format' });
         }
+        if (!Array.isArray(questions) || questions.length === 0) return res.json({ success: false, error: 'AI returned no questions. Please try again.' });
 
         const results = [];
         for (const q of questions.slice(0, targetCount)) {
             const r = await pool.query(
                 `INSERT INTO questions (bank_id, topic_id, type, stem, options, correct_answer, explanation, difficulty, is_ai_generated)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true) RETURNING *`,
-                [bank_id, q.topic_id || null, q.type, q.stem, q.options || [], q.correct_answer, q.explanation || '', q.difficulty || 'medium']
+                [bank.rows[0].id, q.topic_id || null, q.type, q.stem, JSON.stringify(q.options || []), q.correct_answer, q.explanation || '', q.difficulty || 'medium']
             );
             results.push(r.rows[0]);
         }
