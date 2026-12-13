@@ -55,6 +55,31 @@ router.get('/scanned-papers/:id', isAuth, async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Delete a scanned paper (DELETE API and POST from the management form)
+async function deleteScannedPaper(req, res) {
+    try {
+        const r = await pool.query('DELETE FROM scanned_papers WHERE id = $1 AND user_id = $2 RETURNING id', [req.params.id, req.session.user.id]);
+        if (!r.rows[0]) return res.status(404).json({ error: 'Not found' });
+        if (req.method === 'POST') return res.redirect('/scanner');
+        res.json({ success: true });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+}
+router.delete('/scanned-papers/:id', isAuth, deleteScannedPaper);
+router.post('/scanned-papers/:id', isAuth, deleteScannedPaper);
+
+// Delete a scanned question
+router.delete('/scanned-questions/:id', isAuth, async (req, res) => {
+    try {
+        const q = await pool.query(
+            'SELECT sq.id FROM scanned_questions sq JOIN scanned_papers sp ON sq.paper_id = sp.id WHERE sq.id = $1 AND sp.user_id = $2',
+            [req.params.id, req.session.user.id]
+        );
+        if (!q.rows[0]) return res.status(404).json({ error: 'Not found' });
+        await pool.query('DELETE FROM scanned_questions WHERE id = $1', [req.params.id]);
+        res.json({ success: true });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // Process scanned paper (OCR) - placeholder
 router.post('/scanned-papers/:id/process', isAuth, rateLimit(6, 60000), async (req, res) => {
     try {

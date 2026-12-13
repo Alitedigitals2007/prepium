@@ -1,7 +1,7 @@
-<%- include('../partials/head', { title: 'Personal Library | AI Tutor', user }) %>
+<%- include('partials/head', { title: 'Personal Library | AI Tutor', user }) %>
 <body class="page-study page-library">
-  <%- include('../partials/sidebar', { user, active: 'study' }) %>
-  <%- include('../partials/mobile-nav', { user, active: 'ai-tutor' }) %>
+  <%- include('partials/sidebar', { user, active: 'study' }) %>
+  <%- include('partials/mobile-nav', { user, active: 'ai-tutor' }) %>
 
   <main class="main-content">
     <header class="topbar">
@@ -62,27 +62,20 @@
             <article class="library-card" data-item-id="<%= item.id %>">
               <div class="library-card-header">
                 <div class="item-type-icon">
-                  <% switch(item.item_type) { %>
-                    <% case 'material': %>
-                      <i class="fa fa-file-alt" aria-hidden="true"></i>
-                      <% break; %>
-                    <% case 'lesson': %>
-                      <i class="fa fa-graduation-cap" aria-hidden="true"></i>
-                      <% break; %>
-                    <% case 'flashcard': %>
-                      <i class="fa fa-clone" aria-hidden="true"></i>
-                      <% break; %>
-                    <% case 'quiz_attempt': %>
-                      <i class="fa fa-question-circle" aria-hidden="true"></i>
-                      <% break; %>
-                    <% case 'note': %>
-                      <i class="fa fa-sticky-note" aria-hidden="true"></i>
-                      <% break; %>
-                    <% case 'diagram': %>
-                      <i class="fa fa-project-diagram" aria-hidden="true"></i>
-                      <% break; %>
-                    <% default: %>
-                      <i class="fa fa-bookmark" aria-hidden="true"></i>
+                  <% if (item.item_type === 'material') { %>
+                    <i class="fa fa-file-alt" aria-hidden="true"></i>
+                  <% } else if (item.item_type === 'lesson') { %>
+                    <i class="fa fa-graduation-cap" aria-hidden="true"></i>
+                  <% } else if (item.item_type === 'flashcard') { %>
+                    <i class="fa fa-clone" aria-hidden="true"></i>
+                  <% } else if (item.item_type === 'quiz_attempt') { %>
+                    <i class="fa fa-question-circle" aria-hidden="true"></i>
+                  <% } else if (item.item_type === 'note') { %>
+                    <i class="fa fa-sticky-note" aria-hidden="true"></i>
+                  <% } else if (item.item_type === 'diagram') { %>
+                    <i class="fa fa-project-diagram" aria-hidden="true"></i>
+                  <% } else { %>
+                    <i class="fa fa-bookmark" aria-hidden="true"></i>
                   <% } %>
                 </div>
                 <div class="item-meta">

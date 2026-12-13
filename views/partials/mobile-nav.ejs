@@ -1,0 +1,5 @@
+<%
+  var navMap = { 'dashboard': 'dashboard', 'study': 'study', 'ai-tutor': 'study', 'chats': 'chats', 'profile': 'profile', 'guide': 'guide', 'admin': 'dashboard' };
+  var mobileActive = navMap[typeof active !== 'undefined' ? active : ''] || 'study';
+%>
+<%- include('bottom-nav', { activeNav: mobileActive }) %>

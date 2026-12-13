@@ -4,12 +4,12 @@ const pool = require('../db/pool');
 const { isAuth, isStudent } = require('../middleware/auth');
 const rateLimit = require('../middleware/rateLimit');
 const ai = require('../services/ai');
-const xpLib = require('../lib/xp');
+const xpLib = require('../../lib/xp');
 
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 // List flashcard decks
-router.get('/decks', isAuth, async (req, res) => {
+router.get('/flashcard-decks', isAuth, async (req, res) => {
     try {
         const { course_id, topic_id } = req.query;
         let query = 'SELECT d.*, COUNT(f.id) as card_count FROM flashcard_decks d LEFT JOIN flashcards f ON f.deck_id = d.id WHERE d.user_id = $1';
@@ -23,7 +23,7 @@ router.get('/decks', isAuth, async (req, res) => {
 });
 
 // Create a flashcard deck
-router.post('/decks', isAuth, async (req, res) => {
+router.post('/flashcard-decks', isAuth, async (req, res) => {
     try {
         const { course_id, topic_id, name, description, source_type, source_material_id } = req.body;
         const r = await pool.query(
@@ -36,7 +36,7 @@ router.post('/decks', isAuth, async (req, res) => {
 });
 
 // Get cards for a deck
-router.get('/decks/:id/cards', isAuth, async (req, res) => {
+router.get('/flashcard-decks/:id/cards', isAuth, async (req, res) => {
     try {
         const deck = await pool.query('SELECT * FROM flashcard_decks WHERE id = $1 AND user_id = $2', [req.params.id, req.session.user.id]);
         if (!deck.rows[0]) return res.status(404).json({ error: 'Not found' });
@@ -47,7 +47,7 @@ router.get('/decks/:id/cards', isAuth, async (req, res) => {
 });
 
 // Add a card to a deck
-router.post('/decks/:id/cards', isAuth, async (req, res) => {
+router.post('/flashcard-decks/:id/cards', isAuth, async (req, res) => {
     try {
         const { front, back, hint, difficulty, tags } = req.body;
         const deck = await pool.query('SELECT * FROM flashcard_decks WHERE id = $1 AND user_id = $2', [req.params.id, req.session.user.id]);
@@ -64,8 +64,17 @@ router.post('/decks/:id/cards', isAuth, async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Delete a flashcard deck
+router.delete('/flashcard-decks/:id', isAuth, async (req, res) => {
+    try {
+        const r = await pool.query('DELETE FROM flashcard_decks WHERE id = $1 AND user_id = $2 RETURNING id', [req.params.id, req.session.user.id]);
+        if (!r.rows[0]) return res.status(404).json({ error: 'Not found' });
+        res.json({ success: true });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // AI generate flashcards
-router.post('/decks/:id/generate', isAuth, rateLimit(12, 60000), async (req, res) => {
+router.post('/flashcard-decks/:id/generate', isAuth, rateLimit(12, 60000), async (req, res) => {
     try {
         const { count, material_ids, difficulty } = req.body;
         const deck = await pool.query('SELECT * FROM flashcard_decks WHERE id = $1 AND user_id = $2', [req.params.id, req.session.user.id]);
@@ -133,7 +142,7 @@ Return JSON array:
 });
 
 // SM-2 flashcard review
-router.post('/review', isAuth, async (req, res) => {
+router.post('/flashcards/review', isAuth, async (req, res) => {
     try {
         const { flashcard_id, rating, deck_id } = req.body;
         const card = await pool.query('SELECT f.*, d.id as deck_id FROM flashcards f JOIN flashcard_decks d ON f.deck_id = d.id WHERE f.id = $1 AND f.user_id = $2', [flashcard_id, req.session.user.id]);
@@ -183,7 +192,7 @@ router.post('/review', isAuth, async (req, res) => {
 });
 
 // Get due flashcards
-router.get('/due', isAuth, async (req, res) => {
+router.get('/flashcards/due', isAuth, async (req, res) => {
     try {
         const { deck_id, limit } = req.query;
         let query = `

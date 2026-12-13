@@ -1,7 +1,7 @@
-<%- include('../partials/head', { title: course.title + ' | ' + course.code, user }) %>
+<%- include('partials/head', { title: course.title + ' | ' + course.code, user }) %>
 <body class="page-study page-course">
-  <%- include('../partials/sidebar', { user, active: 'study' }) %>
-  <%- include('../partials/mobile-nav', { user, active: 'ai-tutor' }) %>
+  <%- include('partials/sidebar', { user, active: 'study' }) %>
+  <%- include('partials/mobile-nav', { user, active: 'ai-tutor' }) %>
 
   <main class="main-content">
     <header class="topbar">

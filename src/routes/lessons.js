@@ -6,6 +6,21 @@ const rateLimit = require('../middleware/rateLimit');
 
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
+// List lessons for the authenticated user
+router.get('/', isAuth, async (req, res) => {
+    try {
+        const lessons = await pool.query(
+            `SELECT l.*, t.title AS topic_title, c.code AS course_code
+             FROM lessons l
+             JOIN topics t ON l.topic_id = t.id
+             JOIN courses c ON t.course_id = c.id
+             WHERE c.user_id = $1 ORDER BY l.created_at DESC`,
+            [req.session.user.id]
+        );
+        res.json({ lessons: lessons.rows });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // Get lesson for a topic
 router.get('/topic/:topicId', isAuth, async (req, res) => {
     try {

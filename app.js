@@ -21,8 +21,7 @@ if (!process.env.SESSION_SECRET) {
 }
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 
-// Premium price (configurable via env)
-const PREMIUM_PRICE = parseInt(process.env.PREMIUM_PRICE) || 2000;
+// All features free for students — no premium gating
 
 const pdfParse = require('pdf-parse');
 
@@ -385,43 +384,7 @@ if (!process.env.VERCEL) {
     } catch (err) { /* ignore */ }
 })();
 
-// Auto-create payout_requests table for ambassador withdrawals
-(async () => {
-    try {
-        await pool.query(`
-            CREATE TABLE IF NOT EXISTS payout_requests (
-                id SERIAL PRIMARY KEY,
-                ambassador_id INTEGER NOT NULL,
-                amount_requested NUMERIC(12,2) NOT NULL,
-                fee_amount NUMERIC(12,2) NOT NULL,
-                net_payout NUMERIC(12,2) NOT NULL,
-                bank_details TEXT NOT NULL,
-                status VARCHAR(20) DEFAULT 'pending',
-                created_at TIMESTAMP DEFAULT NOW(),
-                processed_at TIMESTAMP,
-                processed_by VARCHAR(255)
-            )
-        `);
-        await pool.query(`CREATE INDEX IF NOT EXISTS idx_payout_requests_amb ON payout_requests(ambassador_id)`);
-        await pool.query(`CREATE INDEX IF NOT EXISTS idx_payout_requests_status ON payout_requests(status)`);
-        console.log('[DB] payout_requests table ready');
-    } catch (err) {
-        console.error('[DB] payout_requests table setup:', err.message);
-    }
-})();
 
-// Auto-create missing columns on ambassadors
-(async () => {
-    try {
-        await pool.query(`
-            DO $$ BEGIN
-                ALTER TABLE ambassadors ADD COLUMN IF NOT EXISTS active_invite_count INTEGER DEFAULT 0;
-                ALTER TABLE ambassadors ADD COLUMN IF NOT EXISTS free_invite_count INTEGER DEFAULT 0;
-            EXCEPTION WHEN duplicate_column THEN null;
-            END $$;
-        `);
-    } catch (err) { /* ignore */ }
-})();
 
 // Auto-create user_groups table for admin email grouping
 (async () => {
@@ -520,20 +483,6 @@ app.post('/paystack-webhook', express.raw({ type: '*/*' }), async (req, res) => 
                     [userId, ref, amount, data.currency || 'NGN', finalCoupon || '', data.channel || '', JSON.stringify(data)]
                 );
             } catch (_) {}
-
-            if (finalCoupon) {
-                try { await pool.query('UPDATE coupons SET times_used = times_used + 1 WHERE LOWER(code) = LOWER($1)', [finalCoupon]); } catch (_) {}
-            }
-
-            const uniqueCode = await pool.query('SELECT unique_code FROM users WHERE id = $1', [userId]);
-            if (uniqueCode.rows[0]?.unique_code) {
-                const codeClean = uniqueCode.rows[0].unique_code.trim().toLowerCase();
-                const amb = await pool.query('SELECT id, name FROM ambassadors WHERE LOWER(TRIM(unique_code)) = $1', [codeClean]);
-                if (amb.rows[0]) {
-                    const commission = Math.round(PREMIUM_PRICE * 0.15);
-                    await pool.query('UPDATE ambassadors SET total_earned = CAST(COALESCE(total_earned,0) AS INTEGER) + $1, total_referrals = CAST(COALESCE(total_referrals,0) AS INTEGER) + 1 WHERE id = $2', [commission, amb.rows[0].id]);
-                }
-            }
 
             console.log(`[Paystack Webhook] User ${userId} activated via webhook (ref: ${ref})`);
         }
@@ -704,9 +653,10 @@ const isAuth = (req, res, next) => {
 };
 
 const requirePaid = async (req, res, next) => {
-    if (!req.session.user) {
-        return res.redirect('/login');
-    }
+    // All features are free for students — no premium gating.
+    if (!req.session.user) return res.redirect('/login');
+    return next();
+    // eslint-disable-next-line no-unreachable
     try {
         const r = await pool.query('SELECT has_paid, migrated_locked FROM users WHERE id = $1', [req.session.user.id]);
         const u = r.rows[0];
@@ -760,6 +710,9 @@ app.use(function seoDefaults(req, res, next) {
   };
   next();
 });
+
+// New feature pages + settings + admin structure (before legacy catch-all page routes)
+app.use('/', require('./src/routes/pages'));
 
 // ======================== Health Check ========================
 app.get('/api/health', (req, res) => {
@@ -837,46 +790,33 @@ app.get('/install', (req, res) => {
 // Auth Routes
 app.get('/signup', async (req, res) => {
     try {
-        // Fetch the list of schools from the database
         const result = await pool.query('SELECT * FROM universities ORDER BY name ASC');
-        
-        // Pass the results to the EJS template
         res.render('signup', { universities: result.rows });
     } catch (err) {
         console.error("Error loading schools:", err);
-        // Fallback to empty array so the page doesn't crash
-        res.render('signup', { universities: [] }); 
+        res.render('signup', { universities: [] });
     }
 });
 
 app.post('/auth/signup', rateLimit(5, 60000), async (req, res) => {
-    const { fullname, email, password, university_id, referred_by } = req.body; 
+    const { fullname, email, password, university_id } = req.body;
 
     try {
         const hashedPassword = await bcrypt.hash(password, 10);
-        const cleanReferralCode = referred_by ? referred_by.trim().toLowerCase() : null;
         const uniId = university_id ? parseInt(university_id, 10) || null : null;
 
-        // School-based premium: free schools → auto premium, paid schools → must pay
-        const school = uniId ? await getSchoolById(uniId) : null;
-        const paidSchool = !!school && school.is_paid;
-        const hasPaid = !paidSchool;
-
         await pool.query(
-            'INSERT INTO users (fullname, email, password, university_id, unique_code, has_paid) VALUES ($1, $2, $3, $4, $5, $6)',
+            'INSERT INTO users (fullname, email, password, university_id, has_paid) VALUES ($1, $2, $3, $4, $5)',
             [
                 fullname,
                 email.toLowerCase(),
                 hashedPassword,
                 uniId,
-                cleanReferralCode,
-                hasPaid
+                true
             ]
         );
 
-        res.redirect(paidSchool
-            ? '/login?msg=Account created! Your school requires premium access.'
-            : '/login?msg=Account created! You now have full Premium access.');
+        res.redirect('/login?msg=Account created! You now have full access.');
 
     } catch (err) {
         console.error("Signup Error:", err);
@@ -1105,6 +1045,10 @@ async function getSchoolForUser(userId) {
 // Feature-level lock middleware (school + global locked features)
 function featureLock(key) {
   return async (req, res, next) => {
+    // All features are unlocked for students — no school-based feature locks.
+    if (!req.session.user) return res.redirect('/login');
+    return next();
+    // eslint-disable-next-line no-unreachable
     try {
       if (!req.session.user) return res.redirect('/login');
       const school = await getSchoolForUser(req.session.user.id);
@@ -5955,17 +5899,12 @@ app.get('/study/quiz/:attemptId', isAuth, requirePaid, async (req, res) => {
       if (q.options && Array.isArray(q.options)) q.options = q.options.map(function(o) { return cleanLatex(o).replace(/^[A-Da-d1-4][\.\)]\s*/, ''); });
       return q;
     });
-    res.render('study-quiz', { user: req.session.user, attempt: attempt.rows[0], questions: questions });
+    res.render('study-quiz-attempt', { user: req.session.user, attempt: attempt.rows[0], questions: questions });
   } catch (err) { res.status(500).send('Error loading quiz'); }
 });
 
-// Flashcards Page
-app.get('/study/flashcards/:courseId', isAuth, requirePaid, async (req, res) => {
-  try {
-    const course = await pool.query('SELECT course_name FROM study_courses WHERE id = $1 AND user_id = $2', [req.params.courseId, req.session.user.id]).catch(() => ({ rows: [{ course_name: '' }] }));
-    res.render('study-flashcards', { user: req.session.user, courseId: parseInt(req.params.courseId), courseName: course.rows[0]?.course_name || '' });
-  } catch (err) { res.status(500).send('Error loading flashcards'); }
-});
+// Legacy course-specific flashcards URL now points at the deck hub
+app.get('/study/flashcards/:courseId', isAuth, (req, res) => res.redirect('/study/flashcards'));
 
 // Subtopic Page
 app.get('/study/subtopic/:id', isAuth, requirePaid, async (req, res) => {
@@ -7416,7 +7355,7 @@ app.get('/library', async (req, res) => {
         const uniCounts = await pool.query(`SELECT university_id, COUNT(*) AS courses FROM library_courses GROUP BY university_id`).catch(() => ({ rows: [] }));
         const countMap = {};
         uniCounts.rows.forEach(r => { countMap[r.university_id] = parseInt(r.courses); });
-        res.render('library', {
+        res.render('library-hub', {
             user: req.session.user || null,
             universities: universities.map(u => ({ ...u, course_count: countMap[u.id] || 0 })),
             q,
@@ -9463,6 +9402,18 @@ app.use((req, res, next) => {
     next();
 });
 
+// ==================== FEATURE ROUTES (Phase 3-8) ====================
+// Mounted before the 404 handler so /api/* and the new pages resolve.
+app.use('/api', require('./src/routes/phase34'));
+app.use('/api/courses', require('./src/routes/courses'));
+app.use('/api/materials', require('./src/routes/materials'));
+app.use('/api/topics', require('./src/routes/topics'));
+app.use('/api/lessons', require('./src/routes/lessons'));
+app.use('/api', require('./src/routes/questions'));
+app.use('/api/quizzes', require('./src/routes/quizzes'));
+app.use('/api', require('./src/routes/flashcards'));
+app.use('/api/library', require('./src/routes/library'));
+app.use('/api', require('./src/routes/scanner'));
 // 404 handler (must be registered after all routes)
 app.use((req, res) => {
     if (req.path.startsWith('/api/')) {
@@ -9675,9 +9626,6 @@ if (require.main === module) {
         console.log(`Server running on port ${PORT}`);
     });
 }
-
-// Mount Phase 3 & 4 API routes
-app.use("/api", require("./src/routes/phase34"));
 
 module.exports = app;
 // Exposed for regression tests (tests/run.js) — the insights engine must stay

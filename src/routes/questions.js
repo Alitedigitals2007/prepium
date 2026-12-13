@@ -8,7 +8,7 @@ const ai = require('../services/ai');
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 // ==================== QUESTION BANKS ====================
-router.get('/banks', isAuth, async (req, res) => {
+router.get('/question-banks', isAuth, async (req, res) => {
     try {
         const { course_id, topic_id } = req.query;
         let query = 'SELECT * FROM question_banks WHERE user_id = $1';
@@ -21,7 +21,7 @@ router.get('/banks', isAuth, async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.post('/banks', isAuth, async (req, res) => {
+router.post('/question-banks', isAuth, async (req, res) => {
     try {
         const { course_id, topic_id, name, description, source_type, source_material_id } = req.body;
         const r = await pool.query(
@@ -33,7 +33,7 @@ router.post('/banks', isAuth, async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.get('/banks/:id/questions', isAuth, async (req, res) => {
+router.get('/question-banks/:id/questions', isAuth, async (req, res) => {
     try {
         const bank = await pool.query('SELECT * FROM question_banks WHERE id = $1 AND user_id = $2', [req.params.id, req.session.user.id]);
         if (!bank.rows[0]) return res.status(404).json({ error: 'Not found' });
@@ -47,7 +47,7 @@ router.get('/banks/:id/questions', isAuth, async (req, res) => {
 });
 
 // AI bulk generate questions for a bank
-router.post('/banks/:id/generate', isAuth, rateLimit(12, 60000), async (req, res) => {
+router.post('/question-banks/:id/generate', isAuth, rateLimit(12, 60000), async (req, res) => {
     try {
         const { count, difficulty, types, topic_ids, material_ids } = req.body;
         const bank = await pool.query('SELECT * FROM question_banks WHERE id = $1 AND user_id = $2', [req.params.id, req.session.user.id]);

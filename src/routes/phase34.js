@@ -1,9 +1,9 @@
 const express = require('express');
 const router = express.Router();
-const pool = global.pool;
+const pool = require('../db/pool');
 const rateLimit = require('../middleware/rateLimit');
 const ai = require('../services/ai');
-const xpLib = global.xpLib;
+const xpLib = require('../../lib/xp');
 const multer = require('multer');
 const crypto = require('crypto');
 

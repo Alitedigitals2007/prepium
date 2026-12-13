@@ -5,6 +5,41 @@ const { isAuth, isStudent } = require('../middleware/auth');
 
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
+// Create a topic (course_id supplied in the body)
+router.post('/', isAuth, async (req, res) => {
+    try {
+        const { course_id, title, description, learning_objectives, sort_order, material_id } = req.body;
+        if (!course_id || !title) return res.status(400).json({ error: 'course_id and title are required' });
+        const course = await pool.query('SELECT id FROM courses WHERE id = $1 AND user_id = $2', [course_id, req.session.user.id]);
+        if (!course.rows[0]) return res.status(403).json({ error: 'Course not found' });
+
+        let objectives = learning_objectives;
+        if (typeof objectives === 'string') {
+            objectives = objectives.split('\n').map(s => s.trim()).filter(Boolean);
+        }
+        const maxOrder = await pool.query('SELECT COALESCE(MAX(sort_order), -1) + 1 as n FROM topics WHERE course_id = $1 AND is_subtopic = false', [course_id]);
+        const r = await pool.query(
+            `INSERT INTO topics (course_id, title, description, learning_objectives, sort_order, material_id, is_approved)
+             VALUES ($1, $2, $3, $4, $5, $6, true) RETURNING *`,
+            [course_id, title, description || null, objectives || [], sort_order || maxOrder.rows[0].n, material_id || null]
+        );
+        res.json({ success: true, topic: r.rows[0] });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// List all topics for the authenticated user
+router.get('/', isAuth, async (req, res) => {
+    try {
+        const topics = await pool.query(
+            `SELECT t.*, c.code AS course_code, c.title AS course_title
+             FROM topics t JOIN courses c ON t.course_id = c.id
+             WHERE c.user_id = $1 ORDER BY c.created_at DESC, t.sort_order`,
+            [req.session.user.id]
+        );
+        res.json({ topics: topics.rows });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // Get all topics and subtopics for a course
 router.get('/course/:courseId', isAuth, async (req, res) => {
     try {

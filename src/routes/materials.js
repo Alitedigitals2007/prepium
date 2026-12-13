@@ -72,6 +72,23 @@ router.get('/:id', isAuth, async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Retry processing for a material
+router.post('/:id/retry', isAuth, async (req, res) => {
+    try {
+        const material = await pool.query(
+            `UPDATE materials SET status = 'processing', processing_error = NULL
+             WHERE id = $1 AND user_id = $2 RETURNING *`,
+            [req.params.id, req.session.user.id]
+        );
+        if (!material.rows[0]) return res.status(404).json({ error: 'Not found' });
+        await pool.query(
+            'INSERT INTO document_processing_jobs (material_id, stage) VALUES ($1, $2)',
+            [req.params.id, 'queued']
+        );
+        res.json({ success: true, material: material.rows[0] });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // Delete a material
 router.delete('/:id', isAuth, async (req, res) => {
     try {

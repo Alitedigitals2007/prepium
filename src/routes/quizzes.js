@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db/pool');
 const { isAuth, isStudent } = require('../middleware/auth');
-const xpLib = require('../lib/xp');
+const xpLib = require('../../lib/xp');
 
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
@@ -136,6 +136,15 @@ router.post('/attempts/:id/submit', isAuth, async (req, res) => {
         await xpLib.awardXP(pool, req.session.user.id, score * 10, 'quiz', `attempt_${req.params.id}`, `Quiz attempt: ${score}/${maxScore}`);
 
         res.json({ success: true, score, maxScore, percentage: percentage.toFixed(2), passed, timeSpent, correct: score, total: questions.rows.length });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Delete a quiz
+router.delete('/:id', isAuth, async (req, res) => {
+    try {
+        const r = await pool.query('DELETE FROM quizzes WHERE id = $1 AND user_id = $2 RETURNING id', [req.params.id, req.session.user.id]);
+        if (!r.rows[0]) return res.status(404).json({ error: 'Not found' });
+        res.json({ success: true });
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
