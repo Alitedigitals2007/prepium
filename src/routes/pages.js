@@ -556,12 +556,16 @@ router.post('/settings/privacy/delete', isAuth, async (req, res) => {
 
 router.get('/admin/universities/:id/faculties', isAdmin, async (req, res) => {
     try {
-        const [uni, faculties] = await Promise.all([
+        const [uni, faculties, departments] = await Promise.all([
             pool.query('SELECT * FROM universities WHERE id = $1', [req.params.id]),
-            pool.query('SELECT * FROM faculties WHERE university_id = $1 ORDER BY sort_order, name', [req.params.id])
+            pool.query('SELECT * FROM faculties WHERE university_id = $1 ORDER BY sort_order, name', [req.params.id]),
+            pool.query('SELECT * FROM departments WHERE university_id = $1 ORDER BY faculty_id, sort_order, name', [req.params.id])
         ]);
         if (!uni.rows[0]) return res.status(404).send('University not found');
-        await res.render('admin/faculties', { user: req.session.user, university: uni.rows[0], faculties: faculties.rows });
+        const byFaculty = {};
+        departments.rows.forEach(d => { (byFaculty[d.faculty_id] = byFaculty[d.faculty_id] || []).push(d); });
+        const facultiesWithDepts = faculties.rows.map(f => ({ ...f, departments: byFaculty[f.id] || [] }));
+        await res.render('admin/faculties', { user: req.session.user, university: uni.rows[0], faculties: facultiesWithDepts });
     } catch (err) { pageError(res, err); }
 });
 

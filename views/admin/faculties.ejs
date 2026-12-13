@@ -49,7 +49,7 @@
             <tbody>
               <% faculties.forEach(f => { %>
               <tr>
-                <td><strong><%= f.name %></strong></td>
+                <td><strong><%= f.name %></strong> <span class="badge badge-light"><%= (f.departments || []).length %> dept(s)</span></td>
                 <td><%= f.code || '—' %></td>
                 <td><code><%= f.slug %></code></td>
                 <td><%= f.sort_order %></td>
@@ -71,6 +71,21 @@
                       <i class="fa fa-trash" aria-hidden="true"></i>
                     </button>
                   </form>
+                </td>
+              </tr>
+              <tr class="faculty-detail-row">
+                <td colspan="6">
+                  <strong>Departments:</strong>
+                  <% if (f.departments && f.departments.length) { %>
+                    <ul class="faculty-departments">
+                      <% f.departments.forEach(d => { %>
+                        <li><span class="faculty-dept-name"><%= d.name %></span><span class="faculty-dept-code"><%= d.code || '' %></span></li>
+                      <% }) %>
+                    </ul>
+                  <% } else { %>
+                    <span class="muted">No departments yet.</span>
+                  <% } %>
+                  <a href="/admin/faculties/<%= f.id %>/departments" class="section-link">Manage departments</a>
                 </td>
               </tr>
               <% }) %>
