@@ -29,3 +29,20 @@
 <link rel="stylesheet" href="/css/style.css">
 <%- include('mathjax') %>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+(function () {
+  if (!('serviceWorker' in navigator)) return;
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('/sw.js').catch(function () {});
+  });
+  // Clear all SW caches on logout so private content never persists
+  // on a shared device (spec section 14.1).
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href="/logout"]') : null;
+    if (!a) return;
+    if (navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_ALL_CACHES' });
+    }
+  });
+})();
+</script>

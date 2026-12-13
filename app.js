@@ -1,6 +1,7 @@
 const express = require('express');
 const http = require('http');
 const helmet = require('helmet');
+const compression = require('compression');
 const nodemailer = require('nodemailer');
 const bcrypt = require('bcryptjs');
 const session = require('express-session');
@@ -66,6 +67,24 @@ const rateLimitCleanup = setInterval(() => {
     }
 }, 5 * 60 * 1000);
 if (rateLimitCleanup.unref) rateLimitCleanup.unref();
+
+// Minimal CSRF defence for form POSTs: when a browser sends an Origin
+// header, it must match the Host. Combined with SameSite=Lax cookies this
+// blocks cross-site form forgery without token plumbing everywhere.
+function csrfGuard(req, res, next) {
+    const origin = req.get('Origin');
+    if (!origin) return next();
+    try {
+        const originHost = new URL(origin).host;
+        if (originHost !== req.get('Host')) {
+            return res.status(403).send('Invalid request origin.');
+        }
+    } catch (e) {
+        return res.status(403).send('Invalid request origin.');
+    }
+    next();
+}
+
 
 // Helper for async routes: guarantees rejected handler promises reach the
 // central error handler (registered at the end of this file).
@@ -495,13 +514,36 @@ app.post('/paystack-webhook', express.raw({ type: '*/*' }), async (req, res) => 
 
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(compression());
+app.use(express.static(path.join(__dirname, 'public'), {
+    maxAge: '1d',
+    setHeaders: (res, filePath) => {
+        // Service worker and manifest must always be revalidated so updates ship promptly.
+        if (filePath.endsWith('sw.js') || filePath.endsWith('manifest.json')) {
+            res.setHeader('Cache-Control', 'no-cache');
+        }
+    }
+}));
 
 // Add this line directly ABOVE your app.use(session({...})) middleware declaration
 app.set('trust proxy', 1);
 
 app.use(helmet({
-  contentSecurityPolicy: false,
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net', 'https://cdnjs.cloudflare.com', 'https://code.jquery.com', 'https://unpkg.com', 'https://chessboardjs.com'],
+      scriptSrcAttr: ["'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://cdnjs.cloudflare.com', 'https://cdn.jsdelivr.net'],
+      fontSrc: ["'self'", 'https://fonts.gstatic.com', 'https://cdnjs.cloudflare.com', 'data:'],
+      imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+      mediaSrc: ["'self'", 'blob:', 'data:'],
+      connectSrc: ["'self'", 'ws:', 'wss:', 'https://cdn.jsdelivr.net'],
+      objectSrc: ["'none'"],
+      frameAncestors: ["'self'"],
+      baseUri: ["'self'"]
+    }
+  },
   crossOriginEmbedderPolicy: false
 }));
 
@@ -518,8 +560,9 @@ app.use(session({
     store: sessionStore,
     cookie: {
         maxAge: 1000 * 60 * 60 * 24,
+        httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
-        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax'
+        sameSite: 'lax'
     }
 }));
 
@@ -858,7 +901,10 @@ app.post('/auth/login', rateLimit(10, 60000), async (req, res) => {
             const isMatch = await bcrypt.compare(password, user.password);
 
             if (isMatch) {
-                // 4. Construct Session Object
+                // 4. Rotate session id on authentication (prevent fixation)
+                await new Promise((resolve, reject) => req.session.regenerate(err => err ? reject(err) : resolve()));
+
+                // 5. Construct Session Object
                 req.session.user = { 
                     id: user.id, 
                     fullname: user.fullname, 
@@ -1610,7 +1656,7 @@ app.get('/logout', (req, res) => {
 });
 
 // --- DELETE ACCOUNT ROUTE ---
-app.get('/auth/delete-account', isAuth, async (req, res) => {
+app.post('/auth/delete-account', isAuth, csrfGuard, async (req, res) => {
     if (!req.session.user) {
         return res.redirect('/login');
     }
@@ -6059,6 +6105,97 @@ app.get('/api/search/suggest', isAuth, async (req, res) => {
     res.status(500).json({ error: 'Search failed' });
   }
 });
+
+
+
+// JSON deadlines API (complements the form-based /deadlines pages).
+app.post('/api/deadlines', isAuth, async (req, res) => {
+  try {
+    const title = String(req.body.title || '').trim().slice(0, 200);
+    if (!title) return res.status(400).json({ success: false, error: 'Title is required' });
+    const dueDate = req.body.due_date || req.body.dueDate || null;
+    const dueTime = req.body.due_time || req.body.dueTime || null;
+    const r = await pool.query('INSERT INTO deadlines (user_id, title, due_date, due_time) VALUES ($1,$2,$3,$4) RETURNING *',
+      [req.session.user.id, title, dueDate, dueTime]);
+    res.json({ success: true, deadline: r.rows[0] });
+  } catch (err) {
+    res.status(500).json({ success: false, error: 'Failed to create deadline' });
+  }
+});
+
+// Forums list API.
+app.get('/api/forums', isAuth, async (req, res) => {
+  try {
+    const r = await pool.query('SELECT * FROM forums ORDER BY created_at DESC LIMIT 50');
+    res.json({ success: true, forums: r.rows });
+  } catch (err) {
+    res.json({ success: true, forums: [] });
+  }
+});
+
+
+// Offline sync API (spec 14.1): processes queued actions idempotently.
+app.post('/api/offline/sync', isAuth, async (req, res) => {
+  try {
+    const uid = req.session.user.id;
+    const actions = Array.isArray(req.body && req.body.actions) ? req.body.actions : [];
+    let synced = 0;
+    let duplicates = 0;
+
+    for (const action of actions.slice(0, 100)) {
+      const actionType = String(action.actionType || action.type || '').slice(0, 60);
+      const payload = action.payload || {};
+      const idempotencyKey = String(action.idempotencyKey || action.key || '').slice(0, 120) || null;
+      if (!actionType) continue;
+
+      // Dedupe: skip if this idempotency key was already processed.
+      if (idempotencyKey) {
+        const seen = await pool.query('SELECT id FROM offline_queue WHERE user_id = $1 AND idempotency_key = $2', [uid, idempotencyKey]);
+        if (seen.rows.length) { duplicates++; continue; }
+      }
+
+      let status = 'synced';
+      let errorMessage = null;
+      try {
+        if (actionType === 'task-toggle' && payload.taskId) {
+          await pool.query('UPDATE daily_task_items SET is_done = NOT is_done WHERE id = $1 AND user_id = $2', [parseInt(payload.taskId, 10), uid]);
+        } else if (actionType === 'budget-add') {
+          const amount = parseFloat(payload.amount);
+          if (Number.isFinite(amount) && amount > 0) {
+            await pool.query('INSERT INTO expenses (user_id, amount, category, type, note) VALUES ($1,$2,$3,$4,$5)',
+              [uid, amount, String(payload.category || 'Other').slice(0, 60), payload.type === 'income' ? 'income' : 'expense', String(payload.note || '').slice(0, 200)]);
+          }
+        } else if (actionType === 'deadline-add' && payload.title) {
+          await pool.query('INSERT INTO deadlines (user_id, title, due_date, due_time) VALUES ($1,$2,$3,$4)',
+            [uid, String(payload.title).slice(0, 200), payload.dueDate || null, payload.dueTime || null]);
+        }
+      } catch (e) {
+        status = 'failed';
+        errorMessage = String(e.message || 'apply failed').slice(0, 500);
+      }
+
+      await pool.query(
+        'INSERT INTO offline_queue (user_id, action_type, payload, idempotency_key, status, processed_at, error_message) VALUES ($1,$2,$3,$4,$5,NOW(),$6)',
+        [uid, actionType, JSON.stringify(payload), idempotencyKey, status, errorMessage]
+      ).catch(() => {});
+      if (status === 'synced') synced++;
+    }
+
+    res.json({ success: true, synced, duplicates, conflicts: 0 });
+  } catch (err) {
+    res.status(500).json({ success: false, error: 'Sync failed' });
+  }
+});
+
+app.get('/api/offline/queue', isAuth, async (req, res) => {
+  try {
+    const rows = (await pool.query('SELECT id, action_type, status, created_at, processed_at, error_message FROM offline_queue WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50', [req.session.user.id])).rows;
+    res.json({ success: true, queue: rows });
+  } catch (err) {
+    res.status(500).json({ success: false, error: 'Failed to load queue' });
+  }
+});
+
 
 // Teaching API
 app.post('/api/teach/:mode', isAuth, async (req, res) => {

@@ -54,7 +54,7 @@ async function signupAndLogin() {
     const password = 'TestPass123!';
     
     // Signup
-    const signupRes = await request('POST', '/api/auth/signup', {
+    const signupRes = await request('POST', '/auth/signup', {
         fullname: 'Test User',
         email,
         password,
@@ -104,7 +104,7 @@ async function runIntegrationTests() {
     let cookie;
     await asyncTest('POST /auth/signup creates account', async () => {
         const email = `test_${Date.now()}@example.com`;
-        const res = await request('POST', '/api/auth/signup', {
+        const res = await request('POST', '/auth/signup', {
             fullname: 'Test User',
             email,
             password: 'TestPass123!',
@@ -115,7 +115,7 @@ async function runIntegrationTests() {
 
     await asyncTest('POST /auth/login authenticates user', async () => {
         const email = `test_${Date.now()}@example.com`;
-        await request('POST', '/api/auth/signup', {
+        await request('POST', '/auth/signup', {
             fullname: 'Test User',
             email,
             password: 'TestPass123!',
@@ -172,7 +172,7 @@ async function runIntegrationTests() {
 
     // Questions
     await asyncTest('POST /api/question-banks creates bank', async () => {
-        const res = await request('POST', '/api/questions/banks', {
+        const res = await request('POST', '/api/question-banks', {
             name: 'Test Bank',
             description: 'Test description'
         }, cookie);
@@ -294,7 +294,7 @@ async function runIntegrationTests() {
 
     // Feed
     await asyncTest('GET /api/feed/posts gets feed', async () => {
-        const res = await request('GET', '/api/feed/posts', null, cookie);
+        const res = await request('GET', '/api/feed', null, cookie);
         assert.strictEqual(res.status, 200);
     });
 
@@ -306,13 +306,13 @@ async function runIntegrationTests() {
 
     // Messages
     await asyncTest('GET /api/conversations lists conversations', async () => {
-        const res = await request('GET', '/api/conversations', null, cookie);
+        const res = await request('GET', '/api/chat/conversations', null, cookie);
         assert.strictEqual(res.status, 200);
     });
 
     // Notifications
     await asyncTest('GET /api/notifications gets notifications', async () => {
-        const res = await request('GET', '/api/notifications', null, cookie);
+        const res = await request('GET', '/api/notifications/mine', null, cookie);
         assert.strictEqual(res.status, 200);
     });
 

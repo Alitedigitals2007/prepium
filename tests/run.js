@@ -281,6 +281,83 @@ function mockPool() {
         assert.strictEqual(sig.status, 'watch');
     });
 
+
+    // ---- PWA, security & feature regression checks (no DB required) ----
+    const fs = require('fs');
+    const path = require('path');
+    const vm = require('vm');
+    const appSrc = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+    const pagesSrc = fs.readFileSync(path.join(__dirname, '..', 'src/routes/pages.js'), 'utf8');
+
+    console.log('\npwa & security');
+
+    test('service worker script parses without syntax errors', () => {
+        const sw = fs.readFileSync(path.join(__dirname, '..', 'public/sw.js'), 'utf8');
+        new vm.Script(sw); // throws on syntax errors (e.g. duplicate declarations)
+    });
+
+    test('service worker never precaches authenticated pages', () => {
+        const sw = fs.readFileSync(path.join(__dirname, '..', 'public/sw.js'), 'utf8');
+        const precache = sw.slice(sw.indexOf('PRECACHE_URLS'), sw.indexOf('];', sw.indexOf('PRECACHE_URLS')));
+        assert.ok(precache.includes("'/offline'"), 'offline fallback should be precached');
+        assert.ok(!precache.includes("'/dashboard'"), 'authenticated pages must not be precached');
+        assert.ok(!precache.includes("'/study'"), 'authenticated pages must not be precached');
+    });
+
+    test('service worker does not cache API responses', () => {
+        const sw = fs.readFileSync(path.join(__dirname, '..', 'public/sw.js'), 'utf8');
+        assert.ok(sw.includes("url.pathname.startsWith('/api/')"), 'API requests should bypass cache');
+    });
+
+    test('web app manifest is valid and installable', () => {
+        const m = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public/manifest.json'), 'utf8'));
+        assert.ok(m.name || m.short_name, 'manifest needs a name');
+        assert.ok(Array.isArray(m.icons) && m.icons.length > 0, 'manifest needs icons');
+        assert.ok(m.display, 'manifest needs a display mode');
+    });
+
+    test('CSP is enabled (not disabled)', () => {
+        assert.ok(!appSrc.includes('contentSecurityPolicy: false'), 'CSP must not be disabled');
+        assert.ok(appSrc.includes("defaultSrc:"), 'CSP directives should be configured');
+    });
+
+    test('session cookie is httpOnly with SameSite=Lax', () => {
+        assert.ok(appSrc.includes('httpOnly: true'), 'cookie should be httpOnly');
+        assert.ok(appSrc.includes("sameSite: 'lax'"), 'cookie should use SameSite=Lax');
+    });
+
+    test('login rotates the session id', () => {
+        assert.ok(appSrc.includes('req.session.regenerate'), 'login should regenerate the session');
+    });
+
+    test('offline sync endpoint exists', () => {
+        assert.ok(appSrc.includes("app.post('/api/offline/sync'"), 'offline sync endpoint missing');
+    });
+
+    test('response compression is wired up', () => {
+        assert.ok(appSrc.includes("require('compression')"), 'compression should be required');
+        assert.ok(appSrc.includes('app.use(compression())'), 'compression middleware should be used');
+    });
+
+    console.log('\nnew feature pages');
+
+    test('planner, xsp, budget, career and search views exist', () => {
+        for (const v of ['planner', 'xsp', 'budget', 'career', 'search']) {
+            assert.ok(fs.existsSync(path.join(__dirname, '..', 'views', v + '.ejs')), v + '.ejs missing');
+        }
+    });
+
+    test('pages router registers planner/xsp/budget/career/search routes', () => {
+        for (const p of ["/planner", "/xsp", "/budget", "/career", "/search"]) {
+            assert.ok(pagesSrc.includes("router.get('" + p + "'"), p + ' route missing');
+        }
+    });
+
+    test('performance index migration exists', () => {
+        const mig = fs.readFileSync(path.join(__dirname, '..', 'migrations/010_performance_indexes.sql'), 'utf8');
+        assert.ok(mig.includes('CREATE INDEX IF NOT EXISTS'), 'migration should create indexes');
+    });
+
     console.log('\nResults: ' + passed + ' passed, ' + failed + ' failed');
     process.exit(failed > 0 ? 1 : 0);
 })().catch(err => {

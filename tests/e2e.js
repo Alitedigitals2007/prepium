@@ -120,7 +120,7 @@ async function runE2ETests() {
     // Test dashboard loads
     await (async () => {
         try {
-            const res = await request('GET', '/dashboard', null, cookie);
+            const res = await request('GET', '/', null, cookie);
             assert.strictEqual(res.status, 200);
             console.log('  ✓ Dashboard loads');
         } catch (err) {
@@ -164,7 +164,7 @@ async function runE2ETests() {
     // Test quiz page
     await (async () => {
         try {
-            const res = await request('GET', '/quiz', null, cookie);
+            const res = await request('GET', '/study/quizzes', null, cookie);
             assert.strictEqual(res.status, 200);
             console.log('  ✓ Quiz page loads');
         } catch (err) {
@@ -175,7 +175,7 @@ async function runE2ETests() {
     // Test flashcards page
     await (async () => {
         try {
-            const res = await request('GET', '/flashcards', null, cookie);
+            const res = await request('GET', '/study/flashcards', null, cookie);
             assert.strictEqual(res.status, 200);
             console.log('  ✓ Flashcards page loads');
         } catch (err) {
