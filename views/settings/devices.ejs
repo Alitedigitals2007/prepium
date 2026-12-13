@@ -1,0 +1,175 @@
+<%- include('../partials/head', { title: 'Device Management', user }) %>
+<body class="page-settings page-devices">
+  <%- include('../partials/sidebar', { user, active: 'settings' }) %>
+  <%- include('../partials/mobile-nav', { user, active: 'settings' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <a href="/settings" class="breadcrumb-link">
+            <i class="fa fa-cog" aria-hidden="true"></i> Settings
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <span>Devices &amp; Sessions</span>
+        </h1>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <nav class="settings-nav" aria-label="Settings sections">
+        <a href="/settings/profile" class="settings-nav-item">Profile</a>
+        <a href="/settings/security" class="settings-nav-item">Security</a>
+        <a href="/settings/devices" class="settings-nav-item active">Devices &amp; Sessions</a>
+        <a href="/settings/notifications" class="settings-nav-item">Notifications</a>
+        <a href="/settings/privacy" class="settings-nav-item">Privacy</a>
+      </nav>
+
+      <section class="settings-section" aria-labelledby="devices-heading">
+        <h2 id="devices-heading" class="section-title">
+          <i class="fa fa-desktop" aria-hidden="true"></i> Trusted Devices
+        </h2>
+        <p class="section-description">Manage devices that have access to your account. Trusted devices stay logged in longer and won't require 2FA on every login.</p>
+        
+        <% if (devices.length === 0) { %>
+          <div class="empty-state">
+            <i class="fa fa-mobile" aria-hidden="true"></i>
+            <h3>No trusted devices yet</h3>
+            <p>Devices appear here after you log in and choose to trust them.</p>
+          </div>
+        <% } else { %>
+          <div class="device-grid">
+            <% devices.forEach(device => { %>
+              <article class="device-card <%= device.is_trusted ? 'trusted' : '' %>" data-device-id="<%= device.id %>">
+                <div class="device-icon">
+                  <% if (device.device_type === 'mobile') { %>
+                    <i class="fa fa-mobile" aria-hidden="true"></i>
+                  <% } else if (device.device_type === 'tablet') { %>
+                    <i class="fa fa-tablet" aria-hidden="true"></i>
+                  <% } else { %>
+                    <i class="fa fa-desktop" aria-hidden="true"></i>
+                  <% } %>
+                </div>
+                <div class="device-info">
+                  <h3 class="device-name">
+                    <%= device.device_name || (device.device_type ? device.device_type.charAt(0).toUpperCase() + device.device_type.slice(1) : 'Unknown Device') %>
+                    <% if (device.is_trusted) { %>
+                      <span class="badge badge-success trusted-badge">
+                        <i class="fa fa-check-circle" aria-hidden="true"></i> Trusted
+                      </span>
+                    <% } %>
+                  </h3>
+                  <dl class="device-details">
+                    <dt>Browser</dt>
+                    <dd><%= device.browser || 'Unknown' %></dd>
+                    <dt>OS</dt>
+                    <dd><%= device.os || 'Unknown' %></dd>
+                    <dt>Location</dt>
+                    <dd><%= device.location_city && device.location_country ? device.location_city + ', ' + device.location_country : 'Unknown' %></dd>
+                    <dt>Last active</dt>
+                    <dd><%= device.last_seen_at ? new Date(device.last_seen_at).toLocaleString() : 'Never' %></dd>
+                    <dt>First seen</dt>
+                    <dd><%= device.first_seen_at ? new Date(device.first_seen_at).toLocaleString() : 'Unknown' %></dd>
+                  </dl>
+                </div>
+                <div class="device-actions">
+                  <% if (!device.is_trusted) { %>
+                    <form action="/settings/devices/trust/<%= device.id %>" method="POST">
+                      <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="fa fa-shield" aria-hidden="true"></i> Trust Device
+                      </button>
+                    </form>
+                  <% } %>
+                  <form action="/settings/devices/revoke/<%= device.id %>" method="POST" 
+                        onsubmit="return confirm('Revoke this device? You will be logged out on it.')">
+                    <button type="submit" class="btn btn-danger btn-sm">
+                      <i class="fa fa-times" aria-hidden="true"></i> Revoke
+                    </button>
+                  </form>
+                </div>
+              </article>
+            <% }) %>
+          </div>
+        <% } %>
+      </section>
+
+      <section class="settings-section" aria-labelledby="sessions-heading">
+        <h2 id="sessions-heading" class="section-title">
+          <i class="fa fa-sign-in" aria-hidden="true"></i> Active Sessions
+        </h2>
+        <p class="section-description">View and manage your active login sessions. Revoke any session you don't recognize.</p>
+        
+        <% if (sessions.length === 0) { %>
+          <div class="empty-state">
+            <i class="fa fa-sign-in" aria-hidden="true"></i>
+            <h3>No active sessions</h3>
+          </div>
+        <% } else { %>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Device</th>
+                  <th>Location</th>
+                  <th>IP Address</th>
+                  <th>Created</th>
+                  <th>Last Activity</th>
+                  <th>Current</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% sessions.forEach(session => { %>
+                <tr <%= session.is_current ? 'class="current-session"' : '' %>>
+                  <td>
+                    <% if (session.user_agent) { %>
+                      <span class="user-agent"><%= session.user_agent.substring(0, 60) %>...</span>
+                    <% } else { %>
+                      <span class="text-muted">Unknown</span>
+                    <% } %>
+                  </td>
+                  <td><%= session.location_city && session.location_country ? session.location_city + ', ' + session.location_country : 'Unknown' %></td>
+                  <td><%= session.ip_address || '—' %></td>
+                  <td><%= session.created_at ? new Date(session.created_at).toLocaleString() : '—' %></td>
+                  <td><%= session.last_activity_at ? new Date(session.last_activity_at).toLocaleString() : '—' %></td>
+                  <td>
+                    <% if (session.is_current) { %>
+                      <span class="badge badge-primary">This session</span>
+                    <% } else { %>
+                      <span class="text-muted">—</span>
+                    <% } %>
+                  </td>
+                  <td class="actions-cell">
+                    <% if (!session.is_current) { %>
+                      <form action="/settings/sessions/revoke/<%= session.id %>" method="POST" style="display:inline"
+                            onsubmit="return confirm('End this session?')">
+                        <button type="submit" class="btn-icon danger" aria-label="End session">
+                          <i class="fa fa-sign-out" aria-hidden="true"></i>
+                        </button>
+                      </form>
+                    <% } else { %>
+                      <span class="text-muted">—</span>
+                    <% } %>
+                  </td>
+                </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+          
+          <% if (sessions.length > 1) { %>
+            <div class="section-footer">
+              <form action="/settings/sessions/revoke-all" method="POST" 
+                    onsubmit="return confirm('End ALL other sessions? You will stay logged in on this device.')">
+                <button type="submit" class="btn btn-outline-danger">
+                  <i class="fa fa-sign-out" aria-hidden="true"></i> End All Other Sessions
+                </button>
+              </form>
+            </div>
+          <% } %>
+        <% } %>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

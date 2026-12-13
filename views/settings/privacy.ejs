@@ -1,0 +1,210 @@
+<%- include('../partials/head', { title: 'Privacy Settings', user }) %>
+<body class="page-settings page-privacy">
+  <%- include('../partials/sidebar', { user, active: 'settings' }) %>
+  <%- include('../partials/mobile-nav', { user, active: 'settings' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <a href="/settings" class="breadcrumb-link">
+            <i class="fa fa-cog" aria-hidden="true"></i> Settings
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <span>Privacy</span>
+        </h1>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <nav class="settings-nav" aria-label="Settings sections">
+        <a href="/settings/profile" class="settings-nav-item">Profile</a>
+        <a href="/settings/security" class="settings-nav-item">Security</a>
+        <a href="/settings/devices" class="settings-nav-item">Devices &amp; Sessions</a>
+        <a href="/settings/notifications" class="settings-nav-item">Notifications</a>
+        <a href="/settings/privacy" class="settings-nav-item active">Privacy</a>
+      </nav>
+
+      <form action="/settings/privacy/profile" method="POST" class="settings-form">
+        <div class="form-section">
+          <h2 class="section-title">
+            <i class="fa fa-user-circle" aria-hidden="true"></i> Profile Visibility
+          </h2>
+          <p class="section-description">Control who can see your profile information.</p>
+
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="profile_public" value="on" <%= user.profile_public ? 'checked' : '' %>>
+              <span class="checkmark"></span>
+              <span>Make my profile visible to other students</span>
+            </label>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="show_university" value="on" <%= user.show_university ? 'checked' : '' %>>
+              <span class="checkmark"></span>
+              <span>Show my university</span>
+            </label>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="show_faculty" value="on" <%= user.show_faculty ? 'checked' : '' %>>
+              <span class="checkmark"></span>
+              <span>Show my faculty</span>
+            </label>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="show_department" value="on" <%= user.show_department ? 'checked' : '' %>>
+              <span class="checkmark"></span>
+              <span>Show my department</span>
+            </label>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="show_level" value="on" <%= user.show_level ? 'checked' : '' %>>
+              <span class="checkmark"></span>
+              <span>Show my level/year</span>
+            </label>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="show_activity" value="on" <%= user.show_activity ? 'checked' : '' %>>
+              <span class="checkmark"></span>
+              <span>Show my study activity (streak, quiz stats, etc.)</span>
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">
+              <i class="fa fa-save" aria-hidden="true"></i> Save Privacy Settings
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <form action="/settings/privacy/community" method="POST" class="settings-form">
+        <div class="form-section">
+          <h2 class="section-title">
+            <i class="fa fa-comments" aria-hidden="true"></i> Community Activity Visibility
+          </h2>
+          <p class="section-description">Control how your community activity appears to others.</p>
+
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="feed_public" value="on" <%= user.feed_public ? 'checked' : '' %>>
+              <span class="checkmark"></span>
+              <span>Show my feed posts on my profile</span>
+            </label>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="status_public" value="on" <%= user.status_public ? 'checked' : '' %>>
+              <span class="checkmark"></span>
+              <span>Show my status updates on my profile</span>
+            </label>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="forum_public" value="on" <%= user.forum_public ? 'checked' : '' %>>
+              <span class="checkmark"></span>
+              <span>Show my forum posts and replies on my profile</span>
+            </label>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="allow_mentions" value="on" <%= user.allow_mentions !== false ? 'checked' : '' %>>
+              <span class="checkmark"></span>
+              <span>Allow others to mention me in posts and comments</span>
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">
+              <i class="fa fa-save" aria-hidden="true"></i> Save Community Settings
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <form action="/settings/privacy/data" method="POST" class="settings-form">
+        <div class="form-section">
+          <h2 class="section-title">
+            <i class="fa fa-database" aria-hidden="true"></i> Data & Analytics
+          </h2>
+          <p class="section-description">Control how your data is used for analytics and personalization.</p>
+
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="analytics_opt_out" value="on" <%= user.analytics_opt_out ? 'checked' : '' %>>
+              <span class="checkmark"></span>
+              <span>Opt out of analytics tracking (we'll still collect essential security data)</span>
+            </label>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="personalization_opt_out" value="on" <%= user.personalization_opt_out ? 'checked' : '' %>>
+              <span class="checkmark"></span>
+              <span>Disable personalized recommendations (AI tutor, study plans, etc.)</span>
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">
+              <i class="fa fa-save" aria-hidden="true"></i> Save Data Settings
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <form action="/settings/privacy/export" method="POST" class="settings-form">
+        <div class="form-section">
+          <h2 class="section-title">
+            <i class="fa fa-download" aria-hidden="true"></i> Download Your Data
+          </h2>
+          <p class="section-description">Request a copy of all data we have about you. We'll email you a download link when ready.</p>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-secondary">
+              <i class="fa fa-download" aria-hidden="true"></i> Request Data Export
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <form action="/settings/privacy/delete" method="POST" class="settings-form danger-zone">
+        <div class="form-section">
+          <h2 class="section-title danger">
+            <i class="fa fa-trash" aria-hidden="true"></i> Delete All Data
+          </h2>
+          <p class="section-description danger-text">This will permanently delete your account and all associated data. This action cannot be undone.</p>
+          
+          <div class="form-group">
+            <label for="delete_confirmation">Type "DELETE" to confirm:</label>
+            <input type="text" id="delete_confirmation" name="delete_confirmation" required placeholder="DELETE">
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-danger" onclick="return confirm('Are you absolutely sure? This will permanently delete your account and all data.')">
+              <i class="fa fa-trash" aria-hidden="true"></i> Delete My Account &amp; Data
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    // Add any privacy-specific JS here
+  </script>
+</body>
+</html>

@@ -1,13 +1,18 @@
 {
   "name": "prepium",
   "version": "1.0.0",
-  "description": "AI-powered study companion for Nigerian university students",
+  "description": "AI-powered student academic and social ecosystem",
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
     "check": "node --check app.js",
     "migrate": "node scripts/migrate.js",
-    "test": "node --check app.js && node tests/run.js"
+    "migrate:list": "node scripts/migrate.js list",
+    "test": "node --check app.js && node tests/run.js",
+    "test:integration": "node tests/integration.js",
+    "test:e2e": "node tests/e2e.js",
+    "dev": "nodemon app.js",
+    "docs": "node scripts/generate-docs.js"
   },
   "keywords": [
     "education",
@@ -36,6 +41,12 @@
     "pdf-parse": "^1.1.4",
     "pdfkit": "^0.19.1",
     "pg": "^8.20.0",
-    "socket.io": "^4.8.4"
+    "socket.io": "^4.8.4",
+    "swagger-jsdoc": "^6.3.0",
+    "swagger-ui-express": "^5.0.1",
+    "uuid": "^11.1.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
   }
 }

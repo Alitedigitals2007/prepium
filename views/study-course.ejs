@@ -1,465 +1,577 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <%- include('partials/head') %>
-    <style>
-        .status-bar { height: env(safe-area-inset-top, 0px); }
-        .page-content { padding: 0 1.5rem 1.5rem; }
+<%- include('../partials/head', { title: course.title + ' | ' + course.code, user }) %>
+<body class="page-study page-course">
+  <%- include('../partials/sidebar', { user, active: 'study' }) %>
+  <%- include('../partials/mobile-nav', { user, active: 'ai-tutor' }) %>
 
-        .hero-card { background: var(--brand-gradient); border-radius: var(--radius-lg); padding: 20px; margin: 0 1.5rem 1rem; color: white; position: relative; overflow: hidden; display: flex; align-items: center; gap: 16px; }
-        .hero-card::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at top right, rgba(255,255,255,0.15) 0%, transparent 60%); }
-        .hero-ring { width: 74px; height: 74px; flex: 0 0 74px; position: relative; z-index: 1; }
-        .hero-ring svg { transform: rotate(-90deg); }
-        .hero-ring .hr-bg { stroke: rgba(255,255,255,0.25); }
-        .hero-ring .hr-fill { stroke: #fff; stroke-linecap: round; transition: stroke-dashoffset 0.8s var(--ease-out); }
-        .hero-ring .hr-label { position: absolute; inset: 0; display: grid; place-items: center; font-size: 0.85rem; font-weight: 800; }
-        .hero-main { flex: 1; position: relative; z-index: 1; min-width: 0; }
-        .hero-card h2 { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.5px; position: relative; margin: 0 0 2px; }
-        .hero-card .code { font-size: 0.78rem; opacity: 0.85; font-weight: 600; position: relative; margin-bottom: 10px; display: block; }
-        .hero-card .meta-row { display: flex; gap: 16px; position: relative; font-size: 0.72rem; font-weight: 600; opacity: 0.9; flex-wrap: wrap; }
-        .hero-card .meta-row i { margin-right: 4px; }
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="/study" class="breadcrumb-link">
+          <i class="fa fa-graduation-cap" aria-hidden="true"></i> AI Tutor
+        </a>
+        <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+        <span class="course-badge" style="background: <%= course.color || '#3b82f6' %>">
+          <i class="<%= course.icon || 'fa-book' %>" aria-hidden="true"></i>
+          <%= course.code %> - <%= course.title %>
+        </span>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" data-modal="#modal-add-topic">
+          <i class="fa fa-plus" aria-hidden="true"></i> Add Topic
+        </button>
+        <button class="btn btn-secondary" data-modal="#modal-upload-material">
+          <i class="fa fa-upload" aria-hidden="true"></i> Upload Material
+        </button>
+      </div>
+    </header>
 
-        .quick-actions { display: flex; gap: 8px; padding: 0 1.5rem 1rem; }
-        .q-btn { flex: 1; padding: 12px; border-radius: var(--radius-sm); border: none; cursor: pointer; font-family: inherit; font-weight: 700; font-size: 0.72rem; display: flex; flex-direction: column; align-items: center; gap: 4px; transition: var(--transition); background: var(--surface-solid); border: 1px solid var(--border); color: var(--text-primary); }
-        .q-btn i { font-size: 1rem; color: var(--brand); }
-        .q-btn { transition: all 0.18s ease; }
-        .q-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(37,99,235,0.15); }
-        .q-btn:active { transform: scale(0.95); }
-        .q-btn.primary { background: var(--brand-gradient); color: white; border: none; }
-        .q-btn.primary i { color: white; }
-        .q-btn.primary:hover { box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35); }
+    <div class="course-layout">
+      <nav class="course-tabs" role="tablist" aria-label="Course sections">
+        <button class="tab-btn active" role="tab" data-tab="overview" aria-selected="true">
+          <i class="fa fa-home" aria-hidden="true"></i> Overview
+        </button>
+        <button class="tab-btn" role="tab" data-tab="materials" aria-selected="false">
+          <i class="fa fa-file-alt" aria-hidden="true"></i> Materials
+        </button>
+        <button class="tab-btn" role="tab" data-tab="topics" aria-selected="false">
+          <i class="fa fa-list" aria-hidden="true"></i> Topics
+        </button>
+        <button class="tab-btn" role="tab" data-tab="learn" aria-selected="false">
+          <i class="fa fa-brain" aria-hidden="true"></i> Learn
+        </button>
+        <button class="tab-btn" role="tab" data-tab="quiz" aria-selected="false">
+          <i class="fa fa-question-circle" aria-hidden="true"></i> Quiz
+        </button>
+        <button class="tab-btn" role="tab" data-tab="flashcards" aria-selected="false">
+          <i class="fa fa-clone" aria-hidden="true"></i> Flashcards
+        </button>
+        <button class="tab-btn" role="tab" data-tab="history" aria-selected="false">
+          <i class="fa fa-history" aria-hidden="true"></i> History
+        </button>
+      </nav>
 
-        .section-label { font-size: 0.62rem; font-weight: 800; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; padding: 0.5rem 1.5rem 0.5rem; display: flex; justify-content: space-between; align-items: center; }
-        .section-label .action-link { font-size: 0.68rem; text-transform: none; letter-spacing: 0; color: var(--brand); cursor: pointer; font-weight: 700; background: none; border: none; font-family: inherit; }
-
-        .topic-item { margin: 0 1.5rem 8px; background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; transition: all 0.18s ease; }
-        .topic-item:hover { box-shadow: 0 4px 14px rgba(37,99,235,0.1); }
-        .topic-header { display: flex; align-items: center; gap: 10px; padding: 14px 14px; cursor: pointer; }
-        .topic-header:active { background: var(--surface); }
-        .topic-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); flex-shrink: 0; }
-        .topic-dot.completed { background: var(--success); }
-        .topic-name { flex: 1; font-weight: 700; font-size: 0.82rem; }
-        .topic-actions { display: flex; gap: 4px; }
-        .topic-actions button { width: 32px; height: 32px; border-radius: 8px; border: none; background: transparent; cursor: pointer; color: var(--text-secondary); font-size: 0.75rem; transition: var(--transition); display: flex; align-items: center; justify-content: center; }
-        .topic-actions button:hover { background: var(--bg); }
-        .topic-actions .del-btn:hover { color: var(--danger); background: var(--danger-soft); }
-
-        .subtopic-list { padding: 0 14px 12px; display: none; }
-        .subtopic-list.open { display: block; }
-        .subtopic-chip { display: flex; align-items: center; gap: 8px; padding: 10px; margin-bottom: 4px; background: var(--bg); border-radius: 8px; border: 1px solid var(--border); font-size: 0.75rem; font-weight: 600; }
-        .subtopic-chip .chip-actions { margin-left: auto; display: flex; gap: 4px; }
-        .subtopic-chip .chip-actions button { width: 28px; height: 28px; border-radius: 6px; border: none; background: transparent; cursor: pointer; font-size: 0.7rem; color: var(--text-secondary); }
-        .subtopic-chip .chip-actions button:hover { background: var(--bg); }
-        .subtopic-chip .chip-actions .accept-btn:hover { color: var(--success); }
-        .subtopic-chip .chip-actions .edit-btn:hover { color: var(--brand); }
-        .subtopic-chip .chip-actions .reject-btn:hover { color: var(--danger); }
-        .subtopic-chip .status-badge { font-size: 0.6rem; padding: 2px 8px; border-radius: 4px; font-weight: 700; }
-        .status-badge.accepted { background: var(--success-soft); color: var(--success); }
-        .status-badge.pending { background: var(--warning-soft); color: var(--warning); }
-        .status-badge.ai-generated { background: var(--brand-soft); color: var(--brand); }
-
-        .add-topic-row { display: flex; gap: 8px; margin: 0 1.5rem 12px; }
-        .add-topic-row input { flex: 1; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-family: inherit; font-size: 0.82rem; font-weight: 600; outline: none; transition: var(--transition); }
-        .add-topic-row input:focus { border-color: var(--brand); }
-        .add-topic-row button { padding: 12px 18px; border-radius: var(--radius-sm); border: none; background: var(--brand-gradient); color: white; font-weight: 700; font-size: 0.75rem; cursor: pointer; white-space: nowrap; }
-
-        .generate-section { margin: 0 1.5rem 12px; }
-        .gen-btn { width: 100%; padding: 12px; border-radius: var(--radius-sm); border: 1.5px dashed var(--border); background: transparent; font-family: inherit; font-weight: 700; font-size: 0.78rem; color: var(--text-secondary); cursor: pointer; transition: var(--transition); display: flex; align-items: center; justify-content: center; gap: 8px; }
-        .gen-btn:hover { border-color: var(--brand); color: var(--brand); }
-        .gen-btn i { color: var(--brand); }
-
-        .empty-topics { text-align: center; padding: 2rem 1.5rem; color: var(--text-muted); }
-        .empty-topics i { font-size: 2rem; display: block; margin-bottom: 8px; }
-
-        @media (min-width: 431px) { .app-shell { border-left: 1px solid var(--glass-border); border-right: 1px solid var(--glass-border); margin: 0 auto; } }
-    </style>
-    <%- include('partials/theme-toggle') %>
-</head>
-<body>
-<%- include('partials/sidebar') %>
-<div class="app-shell">
-    <div class="status-bar"></div>
-    
-    <div class="header-nav">
-        <a href="/study" class="back-circle"><i class="fas fa-arrow-left"></i></a>
-        <div class="header-title"><%= course ? course.course_name : 'Course Detail' %></div>
-        <%- include('partials/drawer-trigger') %>
-    </div>
-
-    <%
-        var allSubs = 0, doneSubs = 0;
-        (topics || []).forEach(function(t) {
-            (t.subtopics || []).forEach(function(st) { allSubs++; if (st.status === 'completed') doneSubs++; });
-        });
-        var coursePct = allSubs > 0 ? Math.round(doneSubs / allSubs * 100) : 0;
-        var ringC = 2 * Math.PI * 30;
-    %>
-    <div class="hero-card">
-        <div class="hero-ring">
-            <svg width="74" height="74" viewBox="0 0 74 74">
-                <circle class="hr-bg" cx="37" cy="37" r="30" fill="none" stroke-width="6"/>
-                <circle class="hr-fill" cx="37" cy="37" r="30" fill="none" stroke-width="6" stroke-dasharray="<%= ringC.toFixed(1) %>" stroke-dashoffset="<%= (ringC * (1 - coursePct / 100)).toFixed(1) %>"/>
-            </svg>
-            <div class="hr-label"><%= coursePct %>%</div>
-        </div>
-        <div class="hero-main">
-            <h2><%= course ? course.course_name : '' %></h2>
-            <span class="code"><%= course ? course.course_code : '' %></span>
-            <div class="meta-row">
-                <span><i class="fas fa-layer-group"></i> <%= course ? course.unit : 0 %> credits</span>
-                <span><i class="fas fa-list"></i> <%= topics ? topics.length : 0 %> topics</span>
-                <span><i class="fas fa-check-circle"></i> <%= doneSubs %>/<%= allSubs %> done</span>
+      <div class="tab-panels">
+        <!-- Overview Panel -->
+        <div class="tab-panel active" id="panel-overview" role="tabpanel">
+          <div class="overview-grid">
+            <div class="overview-card">
+              <h3><i class="fa fa-info-circle" aria-hidden="true"></i> Course Info</h3>
+              <dl>
+                <dt>Code</dt>
+                <dd><%= course.code || '—' %></dd>
+                <dt>Title</dt>
+                <dd><%= course.title %></dd>
+                <dt>Credit Units</dt>
+                <dd><%= course.credit_units || 3 %></dd>
+                <dt>Lecturer</dt>
+                <dd><%= course.lecturer || 'Not set' %></dd>
+                <dt>Created</dt>
+                <dd><%= new Date(course.created_at).toLocaleDateString() %></dd>
+              </dl>
             </div>
+
+            <div class="overview-card">
+              <h3><i class="fa fa-chart-bar" aria-hidden="true"></i> Progress</h3>
+              <div class="progress-stats">
+                <div class="stat">
+                  <span class="stat-value"><%= topics.filter(t => !t.is_subtopic).length %></span>
+                  <span class="stat-label">Topics</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-value"><%= topics.filter(t => t.is_subtopic).length %></span>
+                  <span class="stat-label">Subtopics</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-value"><%= materials.length %></span>
+                  <span class="stat-label">Materials</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-value"><%= flashcardCount || 0 %></span>
+                  <span class="stat-label">Flashcards</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="overview-card">
+              <h3><i class="fa fa-clock" aria-hidden="true"></i> Study Activity</h3>
+              <div class="progress-stats">
+                <div class="stat">
+                  <span class="stat-value"><%= studySessions || 0 %></span>
+                  <span class="stat-label">Sessions</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-value"><%= quizCount || 0 %></span>
+                  <span class="stat-label">Quiz Attempts</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-value"><%= flashcardReviews || 0 %></span>
+                  <span class="stat-label">Card Reviews</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-    </div>
 
-    <div class="quick-actions">
-        <button class="q-btn" onclick="startSession()"><i class="fas fa-play-circle"></i> Study</button>
-        <button class="q-btn" onclick="openAIClass()"><i class="fas fa-robot"></i> AI Class</button>
-        <button class="q-btn" onclick="showQuizSetup()"><i class="fas fa-list-check"></i> Quiz</button>
-        <button class="q-btn" onclick="openFlashcards()"><i class="fas fa-clone"></i> Cards</button>
-    </div>
+        <!-- Materials Panel -->
+        <div class="tab-panel" id="panel-materials" role="tabpanel">
+          <div class="panel-header">
+            <h3><i class="fa fa-file-alt" aria-hidden="true"></i> Course Materials</h3>
+            <button class="btn btn-primary" data-modal="#modal-upload-material">
+              <i class="fa fa-upload" aria-hidden="true"></i> Upload Material
+            </button>
+          </div>
 
-    <div class="section-label">
-        <span>Scheme of Work</span>
-        <button class="action-link" onclick="addTopicPrompt()"><i class="fas fa-plus"></i> Add Topic</button>
-    </div>
+          <% if (materials.length === 0) { %>
+            <div class="empty-state">
+              <i class="fa fa-file-upload" aria-hidden="true"></i>
+              <h3>No materials yet</h3>
+              <p>Upload lecture notes, PDFs, slides, or documents to get started</p>
+              <button class="btn btn-primary" data-modal="#modal-upload-material">Upload First Material</button>
+            </div>
+          <% } else { %>
+            <div class="materials-list">
+              <% materials.forEach(m => { %>
+                <article class="material-card" data-material-id="<%= m.id %>">
+                  <div class="material-icon">
+                    <% if (m.mime_type?.startsWith('application/pdf')) { %>
+                      <i class="fa fa-file-pdf" aria-hidden="true"></i>
+                    <% } else if (m.mime_type?.startsWith('application/vnd.openxmlformats')) { %>
+                      <i class="fa fa-file-word" aria-hidden="true"></i>
+                    <% } else if (m.mime_type?.startsWith('application/vnd.ms-powerpoint')) { %>
+                      <i class="fa fa-file-powerpoint" aria-hidden="true"></i>
+                    <% } else { %>
+                      <i class="fa fa-file" aria-hidden="true"></i>
+                    <% } %>
+                  </div>
+                  <div class="material-info">
+                    <h4><%= m.title %></h4>
+                    <p class="material-meta">
+                      <span><%= m.original_filename %></span>
+                      <span><%= (m.file_size / 1024 / 1024).toFixed(1) %> MB</span>
+                      <span class="status-badge <%= m.status %>"><%= m.status %></span>
+                    </p>
+                    <% if (m.description) { %>
+                      <p class="material-desc"><%= m.description %></p>
+                    <% } %>
+                  </div>
+                  <div class="material-actions">
+                    <% if (m.status === 'ready') { %>
+                      <a href="/api/materials/<%= m.id %>/view" class="btn btn-sm btn-secondary" target="_blank">
+                        <i class="fa fa-eye" aria-hidden="true"></i> View
+                      </a>
+                    <% } %>
+                    <button class="btn btn-sm btn-danger" data-action="delete-material" data-id="<%= m.id %>">
+                      <i class="fa fa-trash" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </article>
+              <% }) %>
+            </div>
+          <% } %>
+        </div>
 
-    <div class="add-topic-row" id="addTopicRow" style="display:none;">
-        <input type="text" id="topicInput" placeholder="Enter topic name..." maxlength="200">
-        <button onclick="addTopic()">Add</button>
-    </div>
+        <!-- Topics Panel -->
+        <div class="tab-panel" id="panel-topics" role="tabpanel">
+          <div class="panel-header">
+            <h3><i class="fa fa-list" aria-hidden="true"></i> Topics & Subtopics</h3>
+            <button class="btn btn-primary" data-modal="#modal-add-topic">
+              <i class="fa fa-plus" aria-hidden="true"></i> Add Topic
+            </button>
+          </div>
 
-
-
-    <div id="topicsContainer">
-        <% if (topics && topics.length > 0) { %>
-            <% topics.forEach(function(t, i) { %>
-            <div class="topic-item reveal" data-topic-id="<%= t.id %>" style="animation-delay:<%= (i % 5) * 0.07 %>s">
-                <div class="topic-header" onclick="toggleSubtopicList(this)">
-                    <div class="topic-dot <%= t.completed ? 'completed' : '' %>"></div>
-                    <div class="topic-name" style="flex:1;min-width:0">
-                        <div style="font-size:0.82rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><%= t.topic_name || t.title %></div>
-                        <div style="display:flex;align-items:center;gap:4px;margin-top:2px">
-                            <div style="flex:1;max-width:80px;height:3px;background:var(--border-solid);border-radius:2px;overflow:hidden">
-                                <% var sttl = (t.subtopics || []).length; var sdon = (t.subtopics || []).filter(function(st){ return st.status === 'completed'; }).length; %>
-                                <div style="width:<%= sttl > 0 ? Math.round(sdon / sttl * 100) : 0 %>%;height:100%;background:linear-gradient(90deg,#3b82f6,#8b5cf6);border-radius:2px"></div>
-                            </div>
-                            <span style="font-size:0.55rem;font-weight:700;color:var(--text-secondary)"><%= sdon %>/<%= sttl %></span>
-                        </div>
+          <% if (topics.filter(t => !t.is_subtopic).length === 0) { %>
+            <div class="empty-state">
+              <i class="fa fa-sitemap" aria-hidden="true"></i>
+              <h3>No topics yet</h3>
+              <p>Create topics to organize your course content</p>
+              <button class="btn btn-primary" data-modal="#modal-add-topic">Add First Topic</button>
+            </div>
+          <% } else { %>
+            <div class="topics-tree">
+              <% topics.filter(t => !t.is_subtopic).forEach(topic => { %>
+                <article class="topic-card" data-topic-id="<%= topic.id %>">
+                  <div class="topic-header">
+                    <div class="topic-title">
+                      <span class="topic-name"><%= topic.title %></span>
+                      <span class="topic-badge <%= topic.is_approved ? 'approved' : 'draft' %>">
+                        <%= topic.is_approved ? 'Approved' : 'Draft' %>
+                      </span>
                     </div>
                     <div class="topic-actions">
-                        <button onclick="event.stopPropagation(); toggleTopicComplete(<%= t.id %>, <%= t.completed ? 'false' : 'true' %>, this)" title="<%= t.completed ? 'Mark incomplete' : 'Mark complete' %>">
-                            <i class="<%= t.completed ? 'fas fa-check-circle' : 'far fa-circle' %>" style="color:<%= t.completed ? 'var(--success)' : 'inherit' %>"></i>
-                        </button>
-                        <button onclick="event.stopPropagation(); generateSubtopicAI(<%= t.id %>)" title="AI Generate"><i class="fas fa-magic"></i></button>
-                        <button class="del-btn" onclick="event.stopPropagation(); deleteTopic(<%= t.id %>)" title="Delete"><i class="fas fa-trash"></i></button>
+                      <button class="btn-icon" data-action="add-subtopic" data-topic-id="<%= topic.id %>" aria-label="Add subtopic">
+                        <i class="fa fa-plus" aria-hidden="true"></i>
+                      </button>
+                      <button class="btn-icon" data-action="edit-topic" data-topic='<%= JSON.stringify(topic) %>' aria-label="Edit topic">
+                        <i class="fa fa-edit" aria-hidden="true"></i>
+                      </button>
+                      <button class="btn-icon" data-action="generate-lesson" data-topic-id="<%= topic.id %>" aria-label="Generate lesson">
+                        <i class="fa fa-magic" aria-hidden="true"></i>
+                      </button>
+                      <button class="btn-icon danger" data-action="delete-topic" data-id="<%= topic.id %>" aria-label="Delete topic">
+                        <i class="fa fa-trash" aria-hidden="true"></i>
+                      </button>
                     </div>
-                </div>
-                <div class="subtopic-list">
-                    <% if (t.subtopics && t.subtopics.length > 0) { %>
-                        <% t.subtopics.forEach(function(st, j) { %>
-                        <div class="subtopic-chip reveal" data-subtopic-id="<%= st.id %>" onclick="openSubtopic(<%= st.id %>)" style="animation-delay:<%= (j % 5) * 0.05 %>s">
-                            <i class="fas <%= st.status === 'completed' ? 'fa-check-circle' : 'far fa-circle' %>" style="color:<%= st.status === 'completed' ? 'var(--success)' : 'var(--text-muted)' %>;font-size:0.75rem;flex-shrink:0"></i>
-                            <span class="st-name" style="flex:1;min-width:0;<%= st.status === 'completed' ? 'text-decoration:line-through;opacity:0.65' : '' %>"><%= st.subtopic_name || st.title %></span>
-                            <span class="status-badge <%= st.status %>"><%= st.status %></span>
-                            <div class="chip-actions" onclick="event.stopPropagation()">
-                                <% if (st.status === 'ai-generated') { %>
-                                    <button class="accept-btn" onclick="acceptSubtopic(<%= st.id %>)"><i class="fas fa-check"></i></button>
-                                    <button class="edit-btn" onclick="editSubtopic(<%= st.id %>)"><i class="fas fa-pen"></i></button>
-                                    <button class="reject-btn" onclick="rejectSubtopic(<%= st.id %>)"><i class="fas fa-times"></i></button>
-                                <% } else if (st.status === 'pending') { %>
-                                    <button class="edit-btn" onclick="editSubtopic(<%= st.id %>)"><i class="fas fa-pen"></i></button>
-                                    <button class="reject-btn" onclick="deleteSubtopic(<%= st.id %>)"><i class="fas fa-trash"></i></button>
-                                <% } else { %>
-                                    <button class="edit-btn" onclick="editSubtopic(<%= st.id %>)"><i class="fas fa-pen"></i></button>
-                                <% } %>
-                            </div>
-                        </div>
-                        <% }); %>
-                    <% } else { %>
-                        <div style="padding:8px;text-align:center;font-size:0.72rem;color:var(--text-muted);font-weight:600;">
-                            No subtopics yet. <a href="#" onclick="generateSubtopicAI(<%= t.id %>);return false;" style="color:var(--brand);">Generate with AI</a>
-                        </div>
-                    <% } %>
-                </div>
+                  </div>
+                  <% if (topic.description) { %>
+                    <p class="topic-desc"><%= topic.description %></p>
+                  <% } %>
+                  <% if (topic.learning_objectives && topic.learning_objectives.length > 0) { %>
+                    <ul class="learning-objectives">
+                      <% topic.learning_objectives.forEach(obj => { %>
+                        <li><%= obj %></li>
+                      <% }) %>
+                    </ul>
+                  <% } %>
+
+                  <!-- Subtopics -->
+                  <% const subtopics = topics.filter(t => t.parent_id == topic.id); %>
+                  <% if (subtopics.length > 0) { %>
+                    <div class="subtopics-list">
+                      <% subtopics.forEach(sub => { %>
+                        <article class="subtopic-card" data-subtopic-id="<%= sub.id %>">
+                          <div class="subtopic-content">
+                            <span class="subtopic-name"><%= sub.title %></span>
+                            <span class="subtopic-badge <%= sub.is_approved ? 'approved' : 'draft' %>">
+                              <%= sub.is_approved ? 'Approved' : 'Draft' %>
+                            </span>
+                          </div>
+                          <div class="subtopic-actions">
+                            <button class="btn-icon" data-action="edit-subtopic" data-subtopic='<%= JSON.stringify(sub) %>' aria-label="Edit subtopic">
+                              <i class="fa fa-edit" aria-hidden="true"></i>
+                            </button>
+                            <button class="btn-icon" data-action="generate-lesson" data-topic-id="<%= sub.id %>" aria-label="Generate lesson">
+                              <i class="fa fa-magic" aria-hidden="true"></i>
+                            </button>
+                            <button class="btn-icon danger" data-action="delete-topic" data-id="<%= sub.id %>" aria-label="Delete subtopic">
+                              <i class="fa fa-trash" aria-hidden="true"></i>
+                            </button>
+                          </div>
+                        </article>
+                      <% }) %>
+                    </div>
+                  <% } %>
+
+                  <button class="btn btn-sm btn-secondary add-subtopic-btn" data-topic-id="<%= topic.id %>">
+                    <i class="fa fa-plus" aria-hidden="true"></i> Add Subtopic
+                  </button>
+                </article>
+              <% }) %>
             </div>
-            <% }); %>
-        <% } else { %>
-            <div class="empty-topics">
-                <i class="fas fa-list"></i>
-                <p>No topics yet. Add manually or use AI.</p>
+          <% } %>
+        </div>
+
+        <!-- Learn Panel -->
+        <div class="tab-panel" id="panel-learn" role="tabpanel">
+          <div class="panel-header">
+            <h3><i class="fa fa-brain" aria-hidden="true"></i> Learn & AI Tutor</h3>
+          </div>
+
+          <div class="learn-grid">
+            <div class="learn-sidebar">
+              <div class="topic-selector">
+                <label for="learn-topic-select">Select Topic</label>
+                <select id="learn-topic-select">
+                  <option value="">Choose a topic...</option>
+                  <% topics.filter(t => t.is_approved).forEach(topic => { %>
+                    <option value="<%= topic.id %>"><%= topic.title %></option>
+                    <% topics.filter(t => t.parent_id == topic.id && t.is_approved).forEach(sub => { %>
+                      <option value="<%= sub.id %>">— <%= sub.title %></option>
+                    <% }) %>
+                  <% }) %>
+                </select>
+              </div>
+
+              <div class="teaching-mode-selector">
+                <label>Teaching Mode</label>
+                <div class="mode-options">
+                  <label class="mode-option">
+                    <input type="radio" name="teaching_mode" value="strict" checked>
+                    <span class="mode-card">
+                      <i class="fa fa-book" aria-hidden="true"></i>
+                      <strong>Strictly From My Materials</i>
+                      <small>Uses only your uploaded content as source</small>
+                    </span>
+                  </label>
+                  <label class="mode-option">
+                    <input type="radio" name="teaching_mode" value="enhanced">
+                    <span class="mode-card">
+                      <i class="fa fa-lightbulb" aria-hidden="true"></i>
+                      <strong>Enhanced Learning</i>
+                      <small>Materials + supplementary explanations</small>
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              <button class="btn btn-primary btn-block" id="btn-generate-lesson">
+                <i class="fa fa-magic" aria-hidden="true"></i> Generate Lesson
+              </button>
             </div>
-        <% } %>
+
+            <div class="learn-content" id="lesson-content">
+              <div class="lesson-placeholder">
+                <i class="fa fa-book-open" aria-hidden="true"></i>
+                <h3>Select a topic and click "Generate Lesson"</h3>
+                <p>The AI will create a comprehensive lesson based on your uploaded materials and chosen teaching mode.</              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quiz Panel -->
+        <div class="tab-panel" id="panel-quiz" role="tabpanel">
+          <div class="panel-header">
+            <h3><i class="fa fa-question-circle" aria-hidden="true"></i> Quizzes & CBT</h3>
+            <button class="btn btn-primary" data-modal="#modal-create-quiz">
+              <i class="fa fa-plus" aria-hidden="true"></i> Create Quiz
+            </button>
+          </div>
+
+          <div class="quiz-tabs">
+            <button class="quiz-tab-btn active" data-quiz-tab="my-quizzes">My Quizzes</button>
+            <button class="quiz-tab-btn" data-quiz-tab="ai-generate">AI Generate</button>
+            <button class="quiz-tab-btn" data-quiz-tab="cbt-practice">CBT Practice</button>
+          </div>
+
+          <div class="quiz-tab-panels">
+            <div class="quiz-tab-panel active" id="panel-my-quizzes">
+              <!-- My quizzes list -->
+            </div>
+            <div class="quiz-tab-panel" id="panel-ai-generate">
+              <!-- AI quiz generator form -->
+            </div>
+            <div class="quiz-tab-panel" id="panel-cbt-practice">
+              <!-- CBT practice interface -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Flashcards Panel -->
+        <div class="tab-panel" id="panel-flashcards" role="tabpanel">
+          <div class="panel-header">
+            <h3><i class="fa fa-clone" aria-hidden="true"></i> Flashcards</h3>
+            <button class="btn btn-primary" data-modal="#modal-create-deck">
+              <i class="fa fa-plus" aria-hidden="true"></i> Create Deck
+            </button>
+          </div>
+          <!-- Flashcards interface -->
+        </div>
+
+        <!-- History Panel -->
+        <div class="tab-panel" id="panel-history" role="tabpanel">
+          <div class="panel-header">
+            <h3><i class="fa fa-history" aria-hidden="true"></i> Study History</h3>
+          </div>
+          <!-- History interface -->
+        </div>
+      </div>
     </div>
+  </main>
 
-    <div style="height: 40px;"></div>
+  <!-- Modals -->
+  <div class="modal" id="modal-add-topic" role="dialog" aria-labelledby="modal-add-topic-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-add-topic-title">Add Topic</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/api/courses/<%= course.id %>/topics" method="POST" class="modal-body">
+        <div class="form-group">
+          <label for="topic-title">Title *</label>
+          <input type="text" id="topic-title" name="title" required maxlength="255" placeholder="e.g., Introduction to Calculus">
+        </div>
+        <div class="form-group">
+          <label for="topic-description">Description</label>
+          <textarea id="topic-description" name="description" rows="3" placeholder="Brief description of this topic"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="topic-objectives">Learning Objectives (one per line)</label>
+          <textarea id="topic-objectives" name="learning_objectives" rows="4" placeholder="Understand the concept of limits&#10;Apply derivative rules"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="topic-material">Source Material (optional)</label>
+          <select id="topic-material" name="material_id">
+            <option value="">None</option>
+            <% materials.filter(m => m.status === 'ready').forEach(m => { %>
+              <option value="<%= m.id %>"><%= m.title %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Topic</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
-    <%- include('partials/bottom-nav', { activeNav: 'study' }) %>
-</div>
+  <div class="modal" id="modal-upload-material" role="dialog" aria-labelledby="modal-upload-material-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-upload-material-title">Upload Material</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/api/materials/upload" method="POST" enctype="multipart/form-data" class="modal-body">
+        <input type="hidden" name="course_id" value="<%= course.id %>">
+        <div class="form-group">
+          <label for="material-file">File *</label>
+          <input type="file" id="material-file" name="file" required accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.jpg,.jpeg,.png">
+          <small class="form-hint">Max 25MB. Supported: PDF, DOC, DOCX, PPT, PPTX, TXT, Images</small>
+        </div>
+        <div class="form-group">
+          <label for="material-title">Title</label>
+          <input type="text" id="material-title" name="title" maxlength="255" placeholder="Optional: custom title">
+        </div>
+        <div class="form-group">
+          <label for="material-description">Description</label>
+          <textarea id="material-description" name="description" rows="3" placeholder="Brief description of this material"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Upload & Process</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
-<script>
-var courseId = <%= course ? course.id : 0 %>;
-var courseName = <%- JSON.stringify(course ? course.course_name : '') %>;
-var courseCode = <%- JSON.stringify(course ? course.course_code : '') %>;
-
-function toggleSubtopicList(header) {
-    header.nextElementSibling.classList.toggle('open');
-}
-
-function addTopicPrompt() {
-    var row = document.getElementById('addTopicRow');
-    row.style.display = row.style.display === 'none' ? 'flex' : 'none';
-    if (row.style.display === 'flex') document.getElementById('topicInput').focus();
-}
-
-function addTopic() {
-    var name = document.getElementById('topicInput').value.trim();
-    if (!name) return Swal.fire({ icon: 'warning', text: 'Enter a topic name' });
-    fetch('/api/study/topics/add', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ courseId: courseId, title: name })
-    }).then(r => r.json()).then(d => {
-        if (d.success) { Swal.fire({ icon: 'success', timer: 1000, showConfirmButton: false, title: 'Added!' }); setTimeout(function() { location.reload(); }, 1000); }
-        else Swal.fire({ icon: 'error', text: d.error });
+  <script>
+    // Tab switching
+    document.querySelectorAll('.course-tabs .tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.course-tabs .tab-btn').forEach(b => {
+          b.classList.remove('active');
+          b.setAttribute('aria-selected', 'false');
+        });
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        
+        btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
+        document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+      });
     });
-}
 
-function deleteTopic(id) {
-    Swal.fire({ title: 'Delete topic?', text: 'Subtopics will also be removed', icon: 'warning', showCancelButton: true, confirmButtonText: 'Delete' }).then(function(res) {
-        if (res.isConfirmed) {
-            fetch('/api/study/topics/delete/' + id, { method: 'POST' }).then(r => r.json()).then(function(d) {
-                if (d.success) location.reload();
-                else Swal.fire({ icon: 'error', text: d.error });
-            });
+    // Quiz sub-tabs
+    document.querySelectorAll('.quiz-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.quiz-tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.quiz-tab-panel').forEach(p => p.classList.remove('active'));
+        
+        btn.classList.add('active');
+        document.getElementById('panel-' + btn.dataset.quizTab).classList.add('active');
+      });
+    });
+
+    // Modal handling
+    document.querySelectorAll('[data-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelector(btn.dataset.modal).classList.add('open');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+    document.querySelectorAll('.modal-close, .modal-backdrop').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+        document.body.style.overflow = '';
+      });
+    });
+
+    // Topic select -> load lesson
+    document.getElementById('learn-topic-select')?.addEventListener('change', async function() {
+      const topicId = this.value;
+      const contentEl = document.getElementById('lesson-content');
+      const btn = document.getElementById('btn-generate-lesson');
+      
+      if (!topicId) {
+        contentEl.innerHTML = '<div class="lesson-placeholder"><i class="fa fa-book-open"></i><h3>Select a topic and click "Generate Lesson"</h3></div>';
+        return;
+      }
+      
+      btn.disabled = false;
+    });
+
+    // Generate lesson
+    document.getElementById('btn-generate-lesson')?.addEventListener('click', async function() {
+      const topicId = document.getElementById('learn-topic-select').value;
+      const teachingMode = document.querySelector('input[name="teaching_mode"]:checked')?.value || 'enhanced';
+      
+      if (!topicId) return alert('Please select a topic first');
+      
+      const btn = this;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Generating...';
+      
+      try {
+        const res = await fetch('/api/lessons/topic/' + topicId + '/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ teaching_mode: teachingMode })
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+          renderLesson(data.lesson, data.sources);
+        } else {
+          alert('Error: ' + data.error);
         }
+      } catch (e) {
+        alert('Error generating lesson: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa fa-magic"></i> Generate Lesson';
+      }
     });
-}
 
-function toggleTopicComplete(id, completed, btn) {
-    fetch('/api/study/topics/update', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: id, completed: completed })
-    }).then(r => r.json()).then(function(d) {
-        if (d.success) {
-            var icon = btn.querySelector('i');
-            icon.className = completed ? 'fas fa-check-circle' : 'far fa-circle';
-            icon.style.color = completed ? 'var(--success)' : 'inherit';
-            if (completed) Swal.fire({ icon: 'success', title: 'Topic completed!', toast: true, position: 'top', timer: 1500, showConfirmButton: false });
-        } else Swal.fire({ icon: 'error', text: d.error });
-    });
-}
+    function renderLesson(lesson, sources) {
+      const contentEl = document.getElementById('lesson-content');
+      contentEl.innerHTML = `
+        <article class="lesson-rendered">
+          <header class="lesson-header">
+            <h2>${escapeHtml(lesson.title)}</h2>
+            <span class="badge badge-${lesson.teaching_mode === 'strict' ? 'info' : 'success'}">
+              ${lesson.teaching_mode === 'strict' ? 'Strictly From Materials' : 'Enhanced Learning'}
+            </span>
+          </header>
+          <div class="lesson-body">${lesson.content}</div>
+          ${lesson.learning_objectives?.length ? `
+            <section class="lesson-section">
+              <h3>Learning Objectives</h3>
+              <ul>${lesson.learning_objectives.map(o => '<li>' + escapeHtml(o) + '</li>').join('')}</ul>
+            </section>
+          ` : ''}
+          ${lesson.worked_examples?.length ? `
+            <section class="lesson-section">
+              <h3>Worked Examples</h3>
+              ${lesson.worked_examples.map(ex => `
+                <div class="worked-example">
+                  <h4>${escapeHtml(ex.title)}</h4>
+                  <ol>${ex.steps.map(s => '<li>' + escapeHtml(s) + '</li>').join('')}</ol>
+                  <p class="solution"><strong>Solution:</strong> ${escapeHtml(ex.solution)}</p>
+                </div>
+              `).join('')}
+            </section>
+          ` : ''}
+          ${lesson.common_mistakes?.length ? `
+            <section class="lesson-section">
+              <h3>Common Mistakes</h3>
+              <ul>${lesson.common_mistakes.map(m => '<li>' + escapeHtml(m) + '</li>').join('')}</ul>
+            </section>
+          ` : ''}
+          ${sources?.length ? `
+            <section class="lesson-section">
+              <h3>Sources</h3>
+              <ul>${sources.map(s => '<li>' + escapeHtml(s.material_id) + ' - Pages ' + escapeHtml(s.pages) + '</li>').join('')}</ul>
+            </section>
+          ` : ''}
+        </article>
+      `;
+    }
 
-function generateSubtopicAI(topicId) {
-    var topicEl = document.querySelector('[data-topic-id="' + topicId + '"]');
-    var topicTitle = topicEl ? topicEl.querySelector('.topic-name').textContent.trim() : '';
-    Swal.fire({ title: 'Generating...', html: 'AI is creating subtopics', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
-    fetch('/api/study/subtopics/ai-generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topicId: topicId, courseId: courseId, topicTitle: topicTitle, courseName: courseName, courseCode: courseCode })
-    }).then(r => r.json()).then(function(d) {
-        if (d.success) { Swal.fire({ icon: 'success', text: (d.subtopics ? d.subtopics.length : 0) + ' subtopics generated!', timer: 1500, showConfirmButton: false }); setTimeout(function() { location.reload(); }, 1500); }
-        else Swal.fire({ icon: 'error', text: d.error });
-    });
-}
-
-function acceptSubtopic(id) {
-    fetch('/api/study/subtopics/update', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: id, status: 'accepted' })
-    }).then(r => r.json()).then(function(d) { if (d.success) location.reload(); });
-}
-
-function rejectSubtopic(id) {
-    Swal.fire({ title: 'Remove subtopic?', icon: 'warning', showCancelButton: true, confirmButtonText: 'Remove' }).then(function(res) {
-        if (res.isConfirmed) {
-            fetch('/api/study/subtopics/delete/' + id, { method: 'POST' }).then(r => r.json()).then(function(d) { if (d.success) location.reload(); });
-        }
-    });
-}
-
-function deleteSubtopic(id) {
-    fetch('/api/study/subtopics/delete/' + id, { method: 'POST' }).then(r => r.json()).then(function(d) { if (d.success) location.reload(); });
-}
-
-function editSubtopic(id) {
-    var nameEl = document.querySelector('[data-subtopic-id="' + id + '"] .st-name');
-    var currentName = nameEl ? nameEl.textContent.trim() : '';
-    Swal.fire({ title: 'Edit Subtopic', input: 'text', inputValue: currentName, showCancelButton: true, confirmButtonText: 'Save' }).then(function(res) {
-        if (res.isConfirmed && res.value.trim()) {
-            fetch('/api/study/subtopics/update', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id: id, title: res.value.trim() })
-            }).then(r => r.json()).then(function(d) { if (d.success) location.reload(); });
-        }
-    });
-}
-
-function openSubtopic(id) {
-    window.location.href = '/study/subtopic/' + id;
-}
-
-function startSession() {
-    var subs = <%- JSON.stringify((topics || []).reduce(function(acc, t) { return acc.concat((t.subtopics || []).map(function(st) { return { id: st.id, status: st.status }; })); }, [])) %>;
-    var firstPending = null, firstAny = null;
-    subs.forEach(function(st) {
-        if (!firstAny) firstAny = st.id;
-        if (!firstPending && (st.status === 'pending' || st.status === 'accepted' || st.status === 'ai-generated')) firstPending = st.id;
-    });
-    var target = firstPending || firstAny;
-    if (target) { window.location.href = '/study/subtopic/' + target; return; }
-    Swal.fire({ icon: 'info', title: 'No subtopics yet', text: 'Add a topic and generate its subtopics first — then start a guided study session.', confirmButtonText: 'OK' });
-}
-
-function showQuizSetup() {
-    Swal.fire({
-        title: 'Quick Quiz',
-        html:
-            '<select id="swal-subtopic" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--border-solid);font-family:inherit;font-weight:600;margin-bottom:8px">' +
-            '<option value="">All Subtopics</option>' +
-            '<% if (topics) { topics.forEach(function(t) { if (t.subtopics) { t.subtopics.forEach(function(st) { %>' +
-            '<option value="<%= st.id %>"><%= st.subtopic_name || st.title %></option>' +
-            '<% }); } }); } %>' +
-            '</select>' +
-            '<select id="swal-type" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--border-solid);font-family:inherit;font-weight:600;margin-bottom:8px">' +
-            '<option value="mixed">Mixed Questions</option><option value="multiple_choice">Multiple Choice</option><option value="theory">Theory</option>' +
-            '</select>' +
-            '<div style="display:flex;gap:8px">' +
-            '<input id="swal-count" type="number" value="5" min="1" max="20" style="flex:1;padding:10px;border-radius:10px;border:1px solid var(--border-solid);font-family:inherit;font-weight:600;text-align:center">' +
-            '<select id="swal-timed" style="width:auto;padding:10px;border-radius:10px;border:1px solid var(--border-solid);font-family:inherit;font-weight:600">' +
-            '<option value="0">Untimed</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option>' +
-            '</select></div>',
-        showCancelButton: true, confirmButtonText: 'Start Quiz', showLoaderOnConfirm: true,
-        preConfirm: function() {
-            var subtopicId = document.getElementById('swal-subtopic').value;
-            var type = document.getElementById('swal-type').value;
-            var count = document.getElementById('swal-count').value;
-            var timed = document.getElementById('swal-timed').value;
-            return fetch('/api/study/quiz/generate', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ courseId: courseId, subtopicId: subtopicId || undefined, topicTitle: courseName, questionType: type, questionCount: parseInt(count), timeLimit: parseInt(timed) })
-            }).then(function(r) { return r.json(); }).then(function(d) {
-                if (d.success && d.attempt) return d;
-                throw new Error(d.error || 'Failed to generate quiz');
-            });
-        }
-    }).then(function(res) {
-        if (res.isConfirmed) {
-            window.location.href = '/study/quiz/' + res.value.attempt.id;
-        }
-    });
-}
-
-function openFlashcards() {
-    window.location.href = '/study/flashcards/' + courseId;
-}
-
-function aiEscape(s) {
-    return (s == null ? '' : String(s))
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-}
-
-function aiFmt(text) {
-    var s = aiEscape(text).replace(/\n/g, '<br>');
-    s = s.replace(/(^|\s)(\*\*|__)([^\n]+?)\2(?=\s|$|[.,;:!?])/g, '$1<strong>$3</strong>');
-    s = s.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
-    s = s.replace(/`([^`\n]+)`/g, '<code style="background:var(--brand-soft);padding:1px 5px;border-radius:4px;font-size:0.78rem">$1</code>');
-    s = s.replace(/(^|\n)(\d+)\.\s+([^<][^\n]+)/g, '$1<div style="display:flex;gap:8px;margin:4px 0"><span style="font-weight:800;color:var(--brand);min-width:18px">$2.</span><span>$3</span></div>');
-    s = s.replace(/(^|\n)[-*]\s+([^<][^\n]+)/g, '$1<div style="display:flex;gap:8px;margin:4px 0"><span style="color:var(--brand)">&bull;</span><span>$2</span></div>');
-    return s;
-}
-
-function aiAppend(box, html) {
-    var div = document.createElement('div');
-    div.style.cssText = 'background:var(--bg);border-radius:12px;padding:11px 13px;margin-bottom:10px;font-size:0.85rem;line-height:1.55;color:var(--text-primary);white-space:normal';
-    div.innerHTML = html;
-    box.appendChild(div);
-    box.scrollTop = box.scrollHeight;
-    return div;
-}
-
-function openAIClass() {
-    var safeCourse = aiEscape(courseName || 'this course');
-    var chatBox = '<div id="aiClassChat" style="text-align:left;max-height:380px;overflow-y:auto;padding:4px"></div>' +
-        '<div id="aiClassPending" style="display:none;background:var(--bg);border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:0.85rem"><i class="fas fa-spinner fa-spin"></i> Thinking...</div>' +
-        '<div style="display:flex;gap:6px;margin-top:8px">' +
-        '<input id="aiClassInput" type="text" placeholder="Ask anything about this course..." style="flex:1;padding:11px 13px;border:1.5px solid var(--border-solid);border-radius:10px;font-family:inherit;font-size:0.85rem;font-weight:600;outline:none">' +
-        '<button id="aiClassSend" type="button" aria-label="Send" style="padding:11px 14px;border:none;background:linear-gradient(135deg,var(--brand),#1d4ed8);color:white;font-weight:700;border-radius:10px;cursor:pointer"><i class="fas fa-paper-plane"></i></button>' +
-        '</div>' +
-        '<div style="font-size:0.68rem;color:var(--text-muted);margin-top:6px;font-weight:600">AI can make mistakes. Verify important details.</div>';
-
-    Swal.fire({
-        title: '<span style="font-weight:800">AI Class &mdash; ' + safeCourse + '</span>',
-        html: chatBox,
-        showConfirmButton: false,
-        showCloseButton: true,
-        width: 520,
-        didOpen: function() {
-            var box = document.getElementById('aiClassChat');
-            var pending = document.getElementById('aiClassPending');
-            aiAppend(box,
-                '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">' +
-                '<div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--brand),#1d4ed8);display:flex;align-items:center;justify-content:center;color:white;font-size:0.75rem"><i class="fas fa-robot"></i></div>' +
-                '<strong style="font-size:0.78rem;color:var(--text-primary)">AI Tutor</strong></div>' +
-                '<div style="color:var(--text-primary)">Hi! I&apos;m your AI tutor for <em>' + safeCourse + '</em>. Ask me anything and I&apos;ll explain step by step with examples.</div>'
-            );
-
-            var inp = document.getElementById('aiClassInput');
-            var send = document.getElementById('aiClassSend');
-
-            function ask(q) {
-                q = (q || '').trim();
-                if (!q) return;
-                aiAppend(box,
-                    '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;justify-content:flex-end">' +
-                    '<strong style="font-size:0.78rem;color:var(--text-primary)">You</strong>' +
-                    '<div style="width:28px;height:28px;border-radius:50%;background:var(--brand);display:flex;align-items:center;justify-content:center;color:white;font-size:0.7rem"><i class="fas fa-user"></i></div></div>' +
-                    '<div style="color:var(--text-primary)">' + aiEscape(q) + '</div>'
-                );
-                pending.style.display = 'block';
-                inp.value = '';
-                box.parentElement.scrollTop = box.parentElement.scrollHeight;
-
-                fetch('/api/study/chat', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ message: q, courseId: courseId, courseName: courseName })
-                })
-                .then(function(r) { return r.json().catch(function() { return { success: false, error: 'Bad response (' + r.status + ')' }; }); })
-                .then(function(d) {
-                    pending.style.display = 'none';
-                    if (d && d.success && d.reply) {
-                        aiAppend(box,
-                            '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">' +
-                            '<div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--brand),#1d4ed8);display:flex;align-items:center;justify-content:center;color:white;font-size:0.75rem"><i class="fas fa-robot"></i></div>' +
-                            '<strong style="font-size:0.78rem;color:var(--text-primary)">AI Tutor</strong></div>' +
-                            aiFmt(d.reply)
-                        );
-                    } else {
-                        aiAppend(box,
-                            '<strong style="color:var(--danger)">Error:</strong> ' + aiEscape((d && d.error) ? d.error : 'No response. Try again.')
-                        );
-                    }
-                })
-                .catch(function(err) {
-                    pending.style.display = 'none';
-                    aiAppend(box, '<strong style="color:var(--danger)">Network error:</strong> ' + aiEscape(err.message || 'request failed'));
-                });
-            }
-
-            send.onclick = function() { ask(inp.value); };
-            inp.onkeydown = function(e) { if (e.key === 'Enter') ask(inp.value); };
-            setTimeout(function(){ try { inp.focus(); } catch(e){} }, 50);
-        }
-    });
-}
-</script>
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+  </script>
 </body>
 </html>

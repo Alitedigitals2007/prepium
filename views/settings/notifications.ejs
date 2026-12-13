@@ -1,0 +1,144 @@
+<%- include('../partials/head', { title: 'Notification Preferences', user }) %>
+<body class="page-settings page-notifications">
+  <%- include('../partials/sidebar', { user, active: 'settings' }) %>
+  <%- include('../partials/mobile-nav', { user, active: 'settings' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <a href="/settings" class="breadcrumb-link">
+            <i class="fa fa-cog" aria-hidden="true"></i> Settings
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <span>Notifications</span>
+        </h1>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <nav class="settings-nav" aria-label="Settings sections">
+        <a href="/settings/profile" class="settings-nav-item">Profile</a>
+        <a href="/settings/security" class="settings-nav-item">Security</a>
+        <a href="/settings/devices" class="settings-nav-item">Devices &amp; Sessions</a>
+        <a href="/settings/notifications" class="settings-nav-item active">Notifications</a>
+        <a href="/settings/privacy" class="settings-nav-item">Privacy</a>
+      </nav>
+
+      <form action="/settings/notifications" method="POST" id="notifications-form">
+        <div class="form-section">
+          <h2 class="section-title">
+            <i class="fa fa-bell" aria-hidden="true"></i> Notification Preferences
+          </h2>
+          <p class="section-description">Choose how you want to be notified for each category. Changes save automatically.</p>
+          
+          <div class="notification-categories">
+            <% categories.forEach(cat => { %>
+              <article class="notification-category" data-category-id="<%= cat.id %>">
+                <div class="category-header">
+                  <div class="category-icon">
+                    <i class="<%= cat.icon %> fa-fw" aria-hidden="true"></i>
+                  </div>
+                  <div class="category-info">
+                    <h3><%= cat.name %></h3>
+                    <p><%= cat.description %></p>
+                  </div>
+                </div>
+                
+                <div class="category-channels">
+                  <label class="channel-toggle">
+                    <input type="checkbox" name="cat_<%= cat.id %>_in_app" value="on" <%= cat.prefs.in_app_enabled ? 'checked' : '' %>>
+                    <span class="toggle-slider"></span>
+                    <span class="toggle-label">
+                      <i class="fa fa-bell" aria-hidden="true"></i>
+                      In-App
+                    </span>
+                  </label>
+                  <label class="channel-toggle">
+                    <input type="checkbox" name="cat_<%= cat.id %>_push" value="on" <%= cat.prefs.push_enabled ? 'checked' : '' %>>
+                    <span class="toggle-slider"></span>
+                    <span class="toggle-label">
+                      <i class="fa fa-mobile" aria-hidden="true"></i>
+                      Push
+                    </span>
+                  </label>
+                  <label class="channel-toggle">
+                    <input type="checkbox" name="cat_<%= cat.id %>_email" value="on" <%= cat.prefs.email_enabled ? 'checked' : '' %>>
+                    <span class="toggle-slider"></span>
+                    <span class="toggle-label">
+                      <i class="fa fa-envelope" aria-hidden="true"></i>
+                      Email
+                    </span>
+                  </label>
+                </div>
+                
+                <details class="category-advanced">
+                  <summary>Advanced options</summary>
+                  <div class="advanced-options">
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label for="cat_<%= cat.id %>_quiet_start">Quiet Hours Start</label>
+                        <input type="time" id="cat_<%= cat.id %>_quiet_start" name="cat_<%= cat.id %>_quiet_start" value="<%= cat.prefs.quiet_hours_start || '' %>">
+                      </div>
+                      <div class="form-group">
+                        <label for="cat_<%= cat.id %>_quiet_end">Quiet Hours End</label>
+                        <input type="time" id="cat_<%= cat.id %>_quiet_end" name="cat_<%= cat.id %>_quiet_end" value="<%= cat.prefs.quiet_hours_end || '' %>">
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label for="cat_<%= cat.id %>_timezone">Timezone</label>
+                      <select id="cat_<%= cat.id %>_timezone" name="cat_<%= cat.id %>_timezone">
+                        <option value="Africa/Lagos" <%= cat.prefs.timezone === 'Africa/Lagos' ? 'selected' : '' %>>Africa/Lagos (WAT)</option>
+                        <option value="UTC" <%= cat.prefs.timezone === 'UTC' ? 'selected' : '' %>>UTC</option>
+                        <option value="Europe/London" <%= cat.prefs.timezone === 'Europe/London' ? 'selected' : '' %>>Europe/London</option>
+                        <option value="America/New_York" <%= cat.prefs.timezone === 'America/New_York' ? 'selected' : '' %>>America/New_York (EST/EDT)</option>
+                      </select>
+                    </div>
+                  </div>
+                </details>
+              </article>
+            <% }) %>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">
+            <i class="fa fa-save" aria-hidden="true"></i> Save Preferences
+          </button>
+          <button type="button" class="btn btn-secondary" id="reset-prefs">
+            <i class="fa fa-undo" aria-hidden="true"></i> Reset to Defaults
+          </button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    // Auto-save on change (debounced)
+    let saveTimeout;
+    document.getElementById('notifications-form').addEventListener('change', () => {
+      clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(() => {
+        document.getElementById('notifications-form').requestSubmit();
+      }, 500);
+    });
+
+    // Reset to defaults
+    document.getElementById('reset-prefs').addEventListener('click', () => {
+      if (confirm('Reset all notification preferences to defaults?')) {
+        fetch('/settings/notifications/reset', { method: 'POST' })
+          .then(() => location.reload());
+      }
+    });
+
+    // Show save status
+    document.getElementById('notifications-form').addEventListener('submit', (e) => {
+      const btn = e.submitter || document.querySelector('button[type="submit"]');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Saving...';
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,217 @@
+<%- include('../partials/head', { title: 'Topics | AI Tutor', user }) %>
+<body class="page-study page-topics">
+  <%- include('../partials/sidebar', { user, active: 'study' }) %>
+  <%- include('../partials/mobile-nav', { user, active: 'ai-tutor' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <a href="/study" class="breadcrumb-link">
+            <i class="fa fa-graduation-cap" aria-hidden="true"></i> AI Tutor
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <span>Topics</span>
+        </h1>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" data-modal="#modal-add-topic">
+          <i class="fa fa-plus" aria-hidden="true"></i> Add Topic
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <div class="filters-bar">
+        <form class="filters-form" method="GET">
+          <div class="form-group">
+            <select name="course_id" aria-label="Filter by course" onchange="this.form.submit()">
+              <option value="">All Courses</option>
+              <% courses.forEach(c => { %>
+                <option value="<%= c.id %>" <%= selectedCourse == c.id ? 'selected' : '' %>>
+                  <%= c.code %> - <%= c.title %>
+                </option>
+              <% }) %>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-secondary">Filter</button>
+        </form>
+      </div>
+
+      <% if (topics.length === 0) { %>
+        <div class="empty-state">
+          <i class="fa fa-sitemap" aria-hidden="true"></i>
+          <h3>No topics yet</h3>
+          <p>Create topics to organize your course content and generate AI lessons</p>
+          <button class="btn btn-primary" data-modal="#modal-add-topic">
+            <i class="fa fa-plus" aria-hidden="true"></i> Create First Topic
+          </button>
+        </div>
+      <% } else { %>
+        <div class="topics-tree">
+          <% topics.filter(t => !t.is_subtopic).forEach(topic => { %>
+            <article class="topic-card" data-topic-id="<%= topic.id %>">
+              <div class="topic-header">
+                <div class="topic-title">
+                  <span class="topic-name"><%= topic.title %></span>
+                  <span class="topic-badge <%= topic.is_approved ? 'approved' : 'draft' %>">
+                    <%= topic.is_approved ? 'Approved' : 'Draft' %>
+                  </span>
+                  <span class="topic-course"><%= topic.course_code || topic.course_title %></span>
+                </div>
+                <div class="topic-actions">
+                  <button class="btn-icon" data-action="add-subtopic" data-topic-id="<%= topic.id %>" aria-label="Add subtopic">
+                    <i class="fa fa-plus" aria-hidden="true"></i>
+                  </button>
+                  <button class="btn-icon" data-action="edit-topic" data-topic='<%= JSON.stringify(topic) %>' aria-label="Edit topic">
+                    <i class="fa fa-edit" aria-hidden="true"></i>
+                  </button>
+                  <button class="btn-icon" data-action="generate-lesson" data-topic-id="<%= topic.id %>" aria-label="Generate lesson">
+                    <i class="fa fa-magic" aria-hidden="true"></i>
+                  </button>
+                  <button class="btn-icon danger" data-action="delete-topic" data-id="<%= topic.id %>" aria-label="Delete topic">
+                    <i class="fa fa-trash" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </div>
+              <% if (topic.description) { %>
+                <p class="topic-desc"><%= topic.description %></p>
+              <% } %>
+              <% if (topic.learning_objectives && topic.learning_objectives.length > 0) { %>
+                <ul class="learning-objectives">
+                  <% topic.learning_objectives.forEach(obj => { %>
+                    <li><%= obj %></li>
+                  <% }) %>
+                </ul>
+              <% } %>
+
+              <!-- Subtopics -->
+              <% const subtopics = topics.filter(t => t.parent_id == topic.id); %>
+              <% if (subtopics.length > 0) { %>
+                <div class="subtopics-list">
+                  <% subtopics.forEach(sub => { %>
+                    <article class="subtopic-card" data-subtopic-id="<%= sub.id %>">
+                      <div class="subtopic-content">
+                        <span class="subtopic-name"><%= sub.title %></span>
+                        <span class="subtopic-badge <%= sub.is_approved ? 'approved' : 'draft' %>">
+                          <%= sub.is_approved ? 'Approved' : 'Draft' %>
+                        </span>
+                      </div>
+                      <div class="subtopic-actions">
+                        <button class="btn-icon" data-action="edit-subtopic" data-subtopic='<%= JSON.stringify(sub) %>' aria-label="Edit subtopic">
+                          <i class="fa fa-edit" aria-hidden="true"></i>
+                        </button>
+                        <button class="btn-icon" data-action="generate-lesson" data-topic-id="<%= sub.id %>" aria-label="Generate lesson">
+                          <i class="fa fa-magic" aria-hidden="true"></i>
+                        </button>
+                        <button class="btn-icon danger" data-action="delete-topic" data-id="<%= sub.id %>" aria-label="Delete subtopic">
+                          <i class="fa fa-trash" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                    </article>
+                  <% }) %>
+                </div>
+              <% } %>
+
+              <button class="btn btn-sm btn-secondary add-subtopic-btn" data-topic-id="<%= topic.id %>">
+                <i class="fa fa-plus" aria-hidden="true"></i> Add Subtopic
+              </button>
+            </article>
+          <% }) %>
+        </div>
+      <% } %>
+    </div>
+  </main>
+
+  <!-- Add Topic Modal -->
+  <div class="modal" id="modal-add-topic" role="dialog" aria-labelledby="modal-add-topic-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-add-topic-title">Add Topic</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/api/topics" method="POST" class="modal-body">
+        <input type="hidden" name="course_id" id="topic-course-id">
+        <div class="form-group">
+          <label for="topic-title">Title *</label>
+          <input type="text" id="topic-title" name="title" required maxlength="255" placeholder="e.g., Introduction to Calculus">
+        </div>
+        <div class="form-group">
+          <label for="topic-description">Description</label>
+          <textarea id="topic-description" name="description" rows="3" placeholder="Brief description of this topic"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="topic-objectives">Learning Objectives (one per line)</label>
+          <textarea id="topic-objectives" name="learning_objectives" rows="4" placeholder="Understand the concept of limits&#10;Apply derivative rules"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="topic-material">Source Material (optional)</label>
+          <select id="topic-material" name="material_id">
+            <option value="">None</option>
+            <% materials.filter(m => m.status === 'ready').forEach(m => { %>
+              <option value="<%= m.id %>"><%= m.title %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Topic</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Modal handling
+    document.querySelectorAll('[data-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const modal = document.querySelector(btn.dataset.modal);
+        if (modal) {
+          modal.classList.add('open');
+          document.body.style.overflow = 'hidden';
+        }
+      });
+    });
+    document.querySelectorAll('.modal-close, .modal-backdrop').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+        document.body.style.overflow = '';
+      });
+    });
+
+    // Topic actions
+    document.querySelectorAll('[data-action="delete-topic"]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Delete this topic and all its subtopics?')) return;
+        const id = btn.dataset.id;
+        try {
+          const res = await fetch('/api/topics/' + id, { method: 'DELETE' });
+          if (res.ok) btn.closest('.topic-card, .subtopic-card').remove();
+          else alert('Failed to delete');
+        } catch (e) { alert('Error: ' + e.message); }
+      });
+    });
+
+    document.querySelectorAll('[data-action="generate-lesson"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        window.location.href = '/study?topic=' + btn.dataset.topicId;
+      });
+    });
+
+    document.querySelectorAll('[data-action="edit-topic"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const topic = JSON.parse(btn.dataset.topic);
+        // TODO: Open edit modal
+        alert('Edit topic: ' + topic.title);
+      });
+    });
+
+    document.querySelectorAll('[data-action="add-subtopic"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        alert('Add subtopic to: ' + btn.dataset.topicId);
+      });
+    });
+  </script>
+</body>
+</html>

@@ -13,7 +13,7 @@ disconnected applications.
 
 ------------------------------------------------------------------------
 
-## 1. Executive Summary
+## 1. Executive Summary 🔴 Planned
 
 Prepium is to be redesigned and rebuilt as a completely free,
 mobile-first, AI-powered student platform. It should bring academic
@@ -53,7 +53,7 @@ connected workflows.
 
 ------------------------------------------------------------------------
 
-## 2. Product Vision and Outcomes
+## 2. Product Vision and Outcomes 🔴 Planned
 
 ### 2.1 Vision
 
@@ -108,7 +108,7 @@ student life.
 
 ------------------------------------------------------------------------
 
-## 3. Existing System and Technical Baseline
+## 3. Existing System and Technical Baseline 🔴 Planned
 
 The previously described application uses a Node.js and Express backend,
 EJS templates, CSS, PostgreSQL hosted through Neon Serverless, and a
@@ -172,7 +172,7 @@ backups.
 
 ------------------------------------------------------------------------
 
-## 4. Information Architecture and Main Navigation
+## 4. Information Architecture and Main Navigation 🔴 Planned
 
 The platform must have a consistent application shell. Navigation labels
 may be adjusted during design, but the following product structure is
@@ -235,7 +235,7 @@ branded mini-apps.
 
 ------------------------------------------------------------------------
 
-## 5. AI Tutor --- Unified Academic Workspace
+## 5. AI Tutor --- Unified Academic Workspace 🔴 Planned
 
 AI Tutor is the central academic product. Courses, materials, lessons,
 quizzes, CBT practice, flashcards and learning history must be
@@ -484,7 +484,7 @@ application.
 
 ------------------------------------------------------------------------
 
-## 6. Academic Intelligence and Examination Preparation
+## 6. Academic Intelligence and Examination Preparation 🔴 Planned
 
 ### 6.1 Personal Academic Intelligence
 
@@ -536,7 +536,7 @@ their course/topic.
 
 ------------------------------------------------------------------------
 
-## 7. CGPA Tracker
+## 7. CGPA Tracker 🔴 Planned
 
 CGPA Tracker contains semester management. There must not be a separate
 Semester Manager application.
@@ -568,7 +568,7 @@ Important rules:
 
 ------------------------------------------------------------------------
 
-## 8. Planner
+## 8. Planner 🔴 Planned
 
 Planner combines timetable, reading plan, tasks, deadlines and calendar
 views.
@@ -615,7 +615,7 @@ while remaining linked to their underlying records.
 
 ------------------------------------------------------------------------
 
-## 9. Community
+## 9. Community 🔴 Planned
 
 Community is the single social area with four principal sections:
 
@@ -698,33 +698,38 @@ persistent forums.
 
 Calls are initiated inside message conversations. Call history appears
 inside the relevant conversation, not in a standalone Call History
-module.
+module. A unified call log is also accessible from the conversation header.
 
-Expected experience:
+**Core call experience (must work reliably):**
 
--   Incoming call screen with caller identity.
--   Accept and decline.
--   Outgoing, incoming, missed and declined call records.
--   Local camera preview and remote participant video.
--   Camera and microphone toggles.
--   Front/rear camera switching on supported devices.
--   Speaker selection where supported.
--   Call duration.
--   Minimise and return to call.
--   End-call control.
--   Reconnection handling.
--   Permission and device-error states.
--   Call records in the originating conversation.
+-   **Instant connection** — outgoing calls ring remote party within <2s; incoming calls display full-screen immediately when app is open/foreground
+-   **Video shows the person's face** — remote video renders at native resolution; local preview visible before and during call
+-   **Real-time, low-latency** — WebRTC peer-to-peer with TURN fallback; target <300ms round-trip
+-   **Incoming call screen** with caller identity, photo, and accept/decline
+-   **Accept / decline** with haptic/vibration on mobile
+-   **Call history** — outgoing, incoming, missed, declined with timestamps and duration; tap to redial or message
+-   **Camera & microphone toggles** — instant mute/unmute, camera off/on
+-   **Front/rear camera switch** — single tap, no freeze
+-   **Speaker selection** — earpiece, speakerphone, Bluetooth
+-   **Call duration timer** — visible throughout call
+-   **Minimise & return** — picture-in-picture or banner to return to app mid-call
+-   **End-call control** — prominent, single tap
+-   **Reconnection handling** — auto-reconnect on network change with visual indicator
+-   **Permission & device-error states** — clear guidance if camera/mic blocked
+-   **Call records** stored in originating conversation with sync across devices
 
-Technical requirements:
+**Technical requirements:**
 
--   WebRTC for media.
--   Proper STUN/TURN infrastructure.
--   Persistent signalling/presence service.
--   Reconnect and network-change handling.
--   Secure call authorisation.
--   Rate limits and abuse protection.
--   Device and browser compatibility testing.
+-   WebRTC for media (VP8/VP9/H.264, Opus)
+-   Proper STUN/TURN infrastructure (coturn or managed) with geo-distributed relays
+-   Persistent signalling/presence service (Socket.IO on dedicated Node service, not Vercel)
+-   ICE candidate gathering on call initiation (not on answer) for fastest connect
+-   Pre-warm media pipeline when chat opens with call-enabled contact
+-   Reconnect and network-change handling (ICE restart)
+-   Secure call authorisation (signed tokens, per-call credentials)
+-   Rate limits and abuse protection (max concurrent, duration caps)
+-   Device and browser compatibility testing (Chrome, Firefox, Safari, WebView, PWA)
+-   **Background incoming calls** — push notification + VoIP push where OS supports; graceful fallback to missed call when not possible
 
 **Deployment warning:** Vercel serverless functions are not a suitable
 home for persistent Socket.IO connections or reliable long-running
@@ -738,7 +743,7 @@ situation.
 
 ------------------------------------------------------------------------
 
-## 10. XSP --- Student Points and Rewards
+## 10. XSP --- Student Points and Rewards 🔴 Planned
 
 XSP is the student engagement and rewards system. Keep the name XSP
 until the product owner confirms its full meaning.
@@ -804,7 +809,7 @@ Administrators can configure:
 
 ------------------------------------------------------------------------
 
-## 11. Smart Notification Centre and Account Security
+## 11. Smart Notification Centre and Account Security 🔴 Planned
 
 ### 11.1 Notification Centre
 
@@ -869,7 +874,7 @@ student's account, courses, messages or learning data.
 
 ------------------------------------------------------------------------
 
-## 12. Opportunities Centre and Website Integration
+## 12. Opportunities Centre and Website Integration 🔴 Planned
 
 Keep the Opportunities Centre. The product owner wants opportunities
 published on their own website to appear inside Prepium.
@@ -917,7 +922,7 @@ ownership before implementation.
 
 ------------------------------------------------------------------------
 
-## 13. Connect
+## 13. Connect 🔴 Planned
 
 Connect is an admin-managed directory of official student communities
 and platform links.
@@ -937,7 +942,7 @@ identify external links.
 
 ------------------------------------------------------------------------
 
-## 14. Personal Academic and Student-Life Features
+## 14. Personal Academic and Student-Life Features 🔴 Planned
 
 ### 14.1 Low-Data and Offline Study Mode
 
@@ -989,7 +994,7 @@ a separate secure integration is deliberately approved.
 
 ------------------------------------------------------------------------
 
-## 15. Opportunities, Student Profile and More
+## 15. Opportunities, Student Profile and More 🔴 Planned
 
 ### 15.1 Student profile
 
@@ -1026,7 +1031,7 @@ student-approved information only.
 
 ------------------------------------------------------------------------
 
-## 16. Administration Dashboard
+## 16. Administration Dashboard 🔴 Planned
 
 The admin dashboard must be a separate secure management experience
 using the same overall design system.
@@ -1177,7 +1182,7 @@ and, where appropriate, re-authentication.
 
 ------------------------------------------------------------------------
 
-## 17. Complete UI/UX Redesign
+## 17. Complete UI/UX Redesign 🔴 Planned
 
 ### 17.1 Visual direction
 
@@ -1353,7 +1358,7 @@ product.
 
 ------------------------------------------------------------------------
 
-## 18. Global Search
+## 18. Global Search 🔴 Planned
 
 Provide a global search entry point in the app shell.
 
@@ -1376,7 +1381,7 @@ search.
 
 ------------------------------------------------------------------------
 
-## 19. Technical Architecture
+## 19. Technical Architecture 🔴 Planned
 
 ### 19.1 Application layers
 
@@ -1581,7 +1586,7 @@ features already represented correctly.
 
 ------------------------------------------------------------------------
 
-## 20. Security, Privacy and Trust
+## 20. Security, Privacy and Trust 🔴 Planned
 
 Implement:
 
@@ -1615,7 +1620,7 @@ sharing context.
 
 ------------------------------------------------------------------------
 
-## 21. Performance, Accessibility and Reliability
+## 21. Performance, Accessibility and Reliability 🔴 Planned
 
 ### 21.1 Performance
 
@@ -1656,7 +1661,7 @@ sharing context.
 
 ------------------------------------------------------------------------
 
-## 22. Monetisation and Removed Features
+## 22. Monetisation and Removed Features 🔴 Planned
 
 The following are explicitly out of scope for this redesign:
 
@@ -1689,7 +1694,7 @@ and must not silently reintroduce premium gates.
 
 ------------------------------------------------------------------------
 
-## 23. Data Migration and Backward Compatibility
+## 23. Data Migration and Backward Compatibility 🔴 Planned
 
 Before the rebuild:
 
@@ -1712,7 +1717,7 @@ Determine this from the actual repository and database.
 
 ------------------------------------------------------------------------
 
-## 24. Testing and Acceptance Criteria
+## 24. Testing and Acceptance Criteria 🔴 Planned
 
 ### 24.1 Core student journeys
 
@@ -1774,7 +1779,7 @@ and AI prompt-injection resistance.
 
 ------------------------------------------------------------------------
 
-## 25. Delivery Strategy --- One Coordinated Rebuild
+## 25. Delivery Strategy --- One Coordinated Rebuild 🔴 Planned
 
 The user wants the whole platform redesigned and developed as one
 connected project. Work should therefore be planned as one integrated
@@ -1867,7 +1872,7 @@ imply that the product should be fragmented into disconnected releases.
 
 ------------------------------------------------------------------------
 
-## 26. Definition of Done
+## 26. Definition of Done 🔴 Planned
 
 Prepium's redesign is complete only when:
 
@@ -1897,7 +1902,7 @@ Prepium's redesign is complete only when:
 
 ------------------------------------------------------------------------
 
-## 27. Decisions and Items Requiring Confirmation Before Implementation
+## 27. Decisions and Items Requiring Confirmation Before Implementation 🔴 Planned
 
 The product direction is established, but these operational details must
 be confirmed during the audit/design stage:
@@ -1925,7 +1930,7 @@ product architecture.
 
 ------------------------------------------------------------------------
 
-## 28. Final Product Statement
+## 28. Final Product Statement 🔴 Planned
 
 **Prepium is a free, AI-powered student ecosystem that connects
 learning, academic planning, performance tracking, student community,

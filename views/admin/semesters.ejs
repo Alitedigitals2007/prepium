@@ -1,0 +1,267 @@
+<%- include('../partials/head', { title: session.name + ' — Semesters', user }) %>
+<body class="page-admin page-semesters">
+  <%- include('../partials/sidebar', { user, active: 'universities' }) %>
+  <%- include('../partials/mobile-nav', { user, active: 'admin' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <a href="/admin/universities" class="breadcrumb-link">
+            <i class="fa fa-university" aria-hidden="true"></i> Universities
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <a href="/admin/universities/<%= session.university_id %>/sessions" class="breadcrumb-link">
+            <%= session.university_name %>
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <a href="/admin/sessions/<%= session.id %>/semesters" class="breadcrumb-link">
+            <%= session.name %>
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <span>Semesters</span>
+        </h1>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" data-modal="#modal-add-semester">
+          <i class="fa fa-plus" aria-hidden="true"></i> Add Semester
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <% if (semesters.length === 0) { %>
+        <div class="empty-state">
+          <i class="fa fa-calendar" aria-hidden="true"></i>
+          <h3>No semesters yet</h3>
+          <p>Add semesters for <%= session.name %></p>
+          <button class="btn btn-primary" data-modal="#modal-add-semester">Add Semester</button>
+        </div>
+      <% } else { %>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Slug</th>
+                <th>Start Date</th>
+                <th>End Date</th>
+                <th>Exam Period</th>
+                <th>Order</th>
+                <th>Current</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% semesters.forEach(s => { %>
+              <tr>
+                <td><strong><%= s.name %></strong></td>
+                <td><code><%= s.slug %></code></td>
+                <td><%= s.start_date ? new Date(s.start_date).toLocaleDateString() : '—' %></td>
+                <td><%= s.end_date ? new Date(s.end_date).toLocaleDateString() : '—' %></td>
+                <td>
+                  <% if (s.exam_start_date && s.exam_end_date) { %>
+                    <%= new Date(s.exam_start_date).toLocaleDateString() %> – <%= new Date(s.exam_end_date).toLocaleDateString() %>
+                  <% } else { %>
+                    <span class="text-muted">Not set</span>
+                  <% } %>
+                </td>
+                <td><%= s.sort_order %></td>
+                <td>
+                  <% if (s.is_current) { %>
+                    <span class="badge badge-primary">Current</span>
+                  <% } else { %>
+                    <span class="text-muted">—</span>
+                  <% } %>
+                </td>
+                <td>
+                  <span class="status-badge <%= s.is_active ? 'active' : 'inactive' %>">
+                    <%= s.is_active ? 'Active' : 'Inactive' %>
+                  </span>
+                </td>
+                <td class="actions-cell">
+                  <button class="btn-icon" data-modal="#modal-edit-semester" 
+                          data-semester='<%= JSON.stringify(s) %>'
+                          aria-label="Edit <%= s.name %>">
+                    <i class="fa fa-edit" aria-hidden="true"></i>
+                  </button>
+                  <form action="/admin/semesters/delete/<%= s.id %>" method="POST" style="display:inline"
+                        onsubmit="return confirm('Delete this semester?')">
+                    <input type="hidden" name="session_id" value="<%= session.id %>">
+                    <button type="submit" class="btn-icon danger" aria-label="Delete <%= s.name %>">
+                      <i class="fa fa-trash" aria-hidden="true"></i>
+                    </button>
+                  </form>
+                </td>
+              </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </main>
+
+  <!-- Add Semester Modal -->
+  <div class="modal" id="modal-add-semester" role="dialog" aria-labelledby="modal-add-semester-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-add-semester-title">Add Semester</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/admin/semesters/add" method="POST" class="modal-body">
+        <input type="hidden" name="session_id" value="<%= session.id %>">
+        <div class="form-group">
+          <label for="semester-name">Name *</label>
+          <input type="text" id="semester-name" name="name" required maxlength="50" placeholder="e.g., First Semester">
+        </div>
+        <div class="form-group">
+          <label for="semester-slug">Slug *</label>
+          <input type="text" id="semester-slug" name="slug" required maxlength="30" placeholder="e.g., first" pattern="[a-z0-9-]+">
+          <small class="form-hint">Lowercase, letters, numbers, hyphens only</small>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="semester-start">Start Date</label>
+            <input type="date" id="semester-start" name="start_date">
+          </div>
+          <div class="form-group">
+            <label for="semester-end">End Date</label>
+            <input type="date" id="semester-end" name="end_date">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="semester-exam-start">Exam Start</label>
+            <input type="date" id="semester-exam-start" name="exam_start_date">
+          </div>
+          <div class="form-group">
+            <label for="semester-exam-end">Exam End</label>
+            <input type="date" id="semester-exam-end" name="exam_end_date">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="semester-sort">Sort Order</label>
+            <input type="number" id="semester-sort" name="sort_order" value="0" min="0">
+          </div>
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="is_current" id="semester-current" value="true">
+              <span class="checkmark"></span>
+              Current
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Semester</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Semester Modal -->
+  <div class="modal" id="modal-edit-semester" role="dialog" aria-labelledby="modal-edit-semester-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-edit-semester-title">Edit Semester</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/admin/semesters/edit/" method="POST" class="modal-body" id="form-edit-semester">
+        <input type="hidden" name="id" id="edit-semester-id">
+        <input type="hidden" name="session_id" id="edit-semester-session-id">
+        <div class="form-group">
+          <label for="edit-semester-name">Name *</label>
+          <input type="text" id="edit-semester-name" name="name" required maxlength="50">
+        </div>
+        <div class="form-group">
+          <label for="edit-semester-slug">Slug *</label>
+          <input type="text" id="edit-semester-slug" name="slug" required maxlength="30" pattern="[a-z0-9-]+">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-semester-start">Start Date</label>
+            <input type="date" id="edit-semester-start" name="start_date">
+          </div>
+          <div class="form-group">
+            <label for="edit-semester-end">End Date</label>
+            <input type="date" id="edit-semester-end" name="end_date">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-semester-exam-start">Exam Start</label>
+            <input type="date" id="edit-semester-exam-start" name="exam_start_date">
+          </div>
+          <div class="form-group">
+            <label for="edit-semester-exam-end">Exam End</label>
+            <input type="date" id="edit-semester-exam-end" name="exam_end_date">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-semester-sort">Sort Order</label>
+            <input type="number" id="edit-semester-sort" name="sort_order" min="0">
+          </div>
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="is_current" id="edit-semester-current" value="true">
+              <span class="checkmark"></span>
+              Current
+            </label>
+          </div>
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="is_active" id="edit-semester-active" value="true">
+              <span class="checkmark"></span>
+              Active
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('click', e => {
+      const editBtn = e.target.closest('[data-modal="#modal-edit-semester"]');
+      if (editBtn) {
+        const sem = JSON.parse(editBtn.dataset.semester);
+        document.getElementById('edit-semester-id').value = sem.id;
+        document.getElementById('edit-semester-session-id').value = sem.session_id;
+        document.getElementById('edit-semester-name').value = sem.name;
+        document.getElementById('edit-semester-slug').value = sem.slug;
+        document.getElementById('edit-semester-start').value = sem.start_date ? sem.start_date.split('T')[0] : '';
+        document.getElementById('edit-semester-end').value = sem.end_date ? sem.end_date.split('T')[0] : '';
+        document.getElementById('edit-semester-exam-start').value = sem.exam_start_date ? sem.exam_start_date.split('T')[0] : '';
+        document.getElementById('edit-semester-exam-end').value = sem.exam_end_date ? sem.exam_end_date.split('T')[0] : '';
+        document.getElementById('edit-semester-sort').value = sem.sort_order || 0;
+        document.getElementById('edit-semester-current').checked = sem.is_current;
+        document.getElementById('edit-semester-active').checked = sem.is_active;
+        document.getElementById('form-edit-semester').action = '/admin/semesters/edit/' + sem.id;
+      }
+    });
+
+    document.querySelectorAll('[data-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelector(btn.dataset.modal).classList.add('open');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+    document.querySelectorAll('.modal-close, .modal-backdrop').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+        document.body.style.overflow = '';
+      });
+    });
+  </script>
+</body>
+</html>

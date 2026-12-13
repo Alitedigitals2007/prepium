@@ -1,0 +1,195 @@
+<%- include('../partials/head', { title: 'User Roles', user }) %>
+<body class="page-admin page-user-roles">
+  <%- include('../partials/sidebar', { user, active: 'user-roles' }) %>
+  <%- include('../partials/mobile-nav', { user, active: 'admin' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <i class="fa fa-users-cog" aria-hidden="true"></i> User Roles
+        </h1>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" data-modal="#modal-assign-role">
+          <i class="fa fa-plus" aria-hidden="true"></i> Assign Role
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <div class="filters-bar">
+        <form action="/admin/user-roles" method="GET" class="filters-form">
+          <div class="form-group">
+            <input type="search" name="search" placeholder="Search users..." value="<%= search || '' %>" aria-label="Search users">
+          </div>
+          <div class="form-group">
+            <select name="role" aria-label="Filter by role">
+              <option value="">All Roles</option>
+              <% roles.forEach(r => { %>
+                <option value="<%= r.name %>" <%= role === r.name ? 'selected' : '' %>><%= r.display_name %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="form-group">
+            <select name="scope" aria-label="Filter by scope">
+              <option value="">All Scopes</option>
+              <option value="global" <%= scope === 'global' ? 'selected' : '' %>>Global</option>
+              <option value="university" <%= scope === 'university' ? 'selected' : '' %>>University</option>
+              <option value="faculty" <%= scope === 'faculty' ? 'selected' : '' %>>Faculty</option>
+              <option value="department" <%= scope === 'department' ? 'selected' : '' %>>Department</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-secondary">Filter</button>
+          <a href="/admin/user-roles" class="btn btn-secondary">Clear</a>
+        </form>
+      </div>
+
+      <% if (userRoles.length === 0) { %>
+        <div class="empty-state">
+          <i class="fa fa-users-cog" aria-hidden="true"></i>
+          <h3>No role assignments</h3>
+          <p>Assign roles to users to grant them specific permissions.</p>
+          <button class="btn btn-primary" data-modal="#modal-assign-role">Assign First Role</button>
+        </div>
+      <% } else { %>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Role</th>
+                <th>Scope</th>
+                <th>Granted By</th>
+                <th>Granted</th>
+                <th>Expires</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% userRoles.forEach(ur => { %>
+              <tr>
+                <td>
+                  <div class="user-cell">
+                    <strong><%= ur.fullname %></strong>
+                    <small><%= ur.email %></small>
+                  </div>
+                </td>
+                <td>
+                  <span class="badge badge-<%= ur.role_name === 'super_admin' ? 'danger' : ur.role_name === 'admin' ? 'primary' : 'secondary' %>">
+                    <%= ur.role_display %>
+                  </span>
+                </td>
+                <td>
+                  <% if (ur.scope_type === 'global') { %>
+                    <span class="badge badge-info">Global</span>
+                  <% } else if (ur.scope_type === 'university' && ur.university_name) { %>
+                    <span class="badge badge-secondary">University: <%= ur.university_name %></span>
+                  <% } else { %>
+                    <span class="badge badge-light"><%= ur.scope_type || 'Global' %></span>
+                    <% if (ur.scope_id) { %><small> ID: <%= ur.scope_id %></small><% } %>
+                  <% } %>
+                </td>
+                <td><%= ur.granted_by ? ur.granted_by : 'System' %></td>
+                <td><%= ur.granted_at ? new Date(ur.granted_at).toLocaleDateString() : '—' %></td>
+                <td><%= ur.expires_at ? new Date(ur.expires_at).toLocaleDateString() : 'Never' %></td>
+                <td>
+                  <span class="status-badge <%= ur.is_active ? 'active' : 'inactive' %>">
+                    <%= ur.is_active ? 'Active' : 'Revoked' %>
+                  </span>
+                </td>
+                <td class="actions-cell">
+                  <% if (ur.is_active) { %>
+                    <form action="/admin/user-roles/revoke" method="POST" style="display:inline"
+                          onsubmit="return confirm('Revoke this role assignment?')">
+                      <input type="hidden" name="id" value="<%= ur.id %>">
+                      <button type="submit" class="btn-icon danger" aria-label="Revoke role">
+                        <i class="fa fa-user-times" aria-hidden="true"></i>
+                      </button>
+                    </form>
+                  <% } %>
+                </td>
+              </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </main>
+
+  <!-- Assign Role Modal -->
+  <div class="modal" id="modal-assign-role" role="dialog" aria-labelledby="modal-assign-role-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-assign-role-title">Assign Role</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/admin/user-roles/assign" method="POST" class="modal-body">
+        <div class="form-group">
+          <label for="assign-user">User *</label>
+          <select id="assign-user" name="user_id" required>
+            <option value="">Select a user...</option>
+            <% users.forEach(u => { %>
+              <option value="<%= u.id %>"><%= u.fullname %> (<%= u.email %>)</option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="assign-role">Role *</label>
+          <select id="assign-role" name="role_id" required>
+            <option value="">Select a role...</option>
+            <% roles.forEach(r => { %>
+              <option value="<%= r.id %>"><%= r.display_name %> (<%= r.name %>)</option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="assign-scope">Scope</label>
+          <select id="assign-scope" name="scope_type">
+            <option value="global">Global (platform-wide)</option>
+            <option value="university">University</option>
+            <option value="faculty">Faculty</option>
+            <option value="department">Department</option>
+          </select>
+        </div>
+        <div class="form-group" id="assign-scope-id-group" style="display:none">
+          <label for="assign-scope-id">Scope Entity ID</label>
+          <input type="number" id="assign-scope-id" name="scope_id" min="1" placeholder="Enter university/faculty/department ID">
+        </div>
+        <div class="form-group">
+          <label for="assign-expires">Expires (optional)</label>
+          <input type="date" id="assign-expires" name="expires_at">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Assign Role</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Show/hide scope ID field
+    document.getElementById('assign-scope')?.addEventListener('change', (e) => {
+      const group = document.getElementById('assign-scope-id-group');
+      group.style.display = e.target.value === 'global' ? 'none' : 'block';
+    });
+
+    document.querySelectorAll('[data-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelector(btn.dataset.modal).classList.add('open');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+    document.querySelectorAll('.modal-close, .modal-backdrop').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+        document.body.style.overflow = '';
+      });
+    });
+  </script>
+</body>
+</html>

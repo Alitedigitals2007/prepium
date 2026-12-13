@@ -1,0 +1,245 @@
+<%- include('../partials/head', { title: faculty.name + ' — Departments', user }) %>
+<body class="page-admin page-departments">
+  <%- include('../partials/sidebar', { user, active: 'universities' }) %>
+  <%- include('../partials/mobile-nav', { user, active: 'admin' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <a href="/admin/universities" class="breadcrumb-link">
+            <i class="fa fa-university" aria-hidden="true"></i> Universities
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <a href="/admin/universities/<%= faculty.university_id %>/faculties" class="breadcrumb-link">
+            <%= faculty.university_name %>
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <a href="/admin/faculties/<%= faculty.id %>/departments" class="breadcrumb-link">
+            <%= faculty.name %>
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <span>Departments</span>
+        </h1>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" data-modal="#modal-add-department">
+          <i class="fa fa-plus" aria-hidden="true"></i> Add Department
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <% if (departments.length === 0) { %>
+        <div class="empty-state">
+          <i class="fa fa-sitemap" aria-hidden="true"></i>
+          <h3>No departments yet</h3>
+          <p>Add the first department for <%= faculty.name %></p>
+          <button class="btn btn-primary" data-modal="#modal-add-department">Add Department</button>
+        </div>
+      <% } else { %>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Code</th>
+                <th>Slug</th>
+                <th>Degree</th>
+                <th>Years</th>
+                <th>Order</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% departments.forEach(d => { %>
+              <tr>
+                <td><strong><%= d.name %></strong></td>
+                <td><%= d.code || '—' %></td>
+                <td><code><%= d.slug %></code></td>
+                <td><span class="badge badge-info"><%= d.degree_type %></span></td>
+                <td><%= d.duration_years %></td>
+                <td><%= d.sort_order %></td>
+                <td>
+                  <span class="status-badge <%= d.is_active ? 'active' : 'inactive' %>">
+                    <%= d.is_active ? 'Active' : 'Inactive' %>
+                  </span>
+                </td>
+                <td class="actions-cell">
+                  <button class="btn-icon" data-modal="#modal-edit-department" 
+                          data-department='<%= JSON.stringify(d) %>'
+                          aria-label="Edit <%= d.name %>">
+                    <i class="fa fa-edit" aria-hidden="true"></i>
+                  </button>
+                  <form action="/admin/departments/delete/<%= d.id %>" method="POST" style="display:inline"
+                        onsubmit="return confirm('Delete this department?')">
+                    <input type="hidden" name="faculty_id" value="<%= faculty.id %>">
+                    <button type="submit" class="btn-icon danger" aria-label="Delete <%= d.name %>">
+                      <i class="fa fa-trash" aria-hidden="true"></i>
+                    </button>
+                  </form>
+                </td>
+              </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </main>
+
+  <!-- Add Department Modal -->
+  <div class="modal" id="modal-add-department" role="dialog" aria-labelledby="modal-add-department-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-add-department-title">Add Department</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/admin/departments/add" method="POST" class="modal-body">
+        <input type="hidden" name="faculty_id" value="<%= faculty.id %>">
+        <input type="hidden" name="university_id" value="<%= faculty.university_id %>">
+        <div class="form-group">
+          <label for="dept-name">Name *</label>
+          <input type="text" id="dept-name" name="name" required maxlength="200" placeholder="e.g., Computer Science">
+        </div>
+        <div class="form-group">
+          <label for="dept-slug">Slug *</label>
+          <input type="text" id="dept-slug" name="slug" required maxlength="80" placeholder="e.g., computer-science" pattern="[a-z0-9-]+">
+          <small class="form-hint">Lowercase, letters, numbers, hyphens only</small>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="dept-code">Code</label>
+            <input type="text" id="dept-code" name="code" maxlength="20" placeholder="e.g., CSC">
+          </div>
+          <div class="form-group">
+            <label for="dept-degree">Degree Type</label>
+            <select id="dept-degree" name="degree_type">
+              <option value="bachelor">Bachelor</option>
+              <option value="diploma">Diploma</option>
+              <option value="masters">Masters</option>
+              <option value="phd">PhD</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="dept-years">Duration (Years)</label>
+            <input type="number" id="dept-years" name="duration_years" value="4" min="1" max="7">
+          </div>
+          <div class="form-group">
+            <label for="dept-sort">Sort Order</label>
+            <input type="number" id="dept-sort" name="sort_order" value="0" min="0">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="dept-description">Description</label>
+          <textarea id="dept-description" name="description" rows="3" placeholder="Optional description"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Department</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Department Modal -->
+  <div class="modal" id="modal-edit-department" role="dialog" aria-labelledby="modal-edit-department-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-edit-department-title">Edit Department</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/admin/departments/edit/" method="POST" class="modal-body" id="form-edit-department">
+        <input type="hidden" name="id" id="edit-dept-id">
+        <input type="hidden" name="faculty_id" id="edit-dept-faculty-id">
+        <div class="form-group">
+          <label for="edit-dept-name">Name *</label>
+          <input type="text" id="edit-dept-name" name="name" required maxlength="200">
+        </div>
+        <div class="form-group">
+          <label for="edit-dept-slug">Slug *</label>
+          <input type="text" id="edit-dept-slug" name="slug" required maxlength="80" pattern="[a-z0-9-]+">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-dept-code">Code</label>
+            <input type="text" id="edit-dept-code" name="code" maxlength="20">
+          </div>
+          <div class="form-group">
+            <label for="edit-dept-degree">Degree Type</label>
+            <select id="edit-dept-degree" name="degree_type">
+              <option value="bachelor">Bachelor</option>
+              <option value="diploma">Diploma</option>
+              <option value="masters">Masters</option>
+              <option value="phd">PhD</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-dept-years">Duration (Years)</label>
+            <input type="number" id="edit-dept-years" name="duration_years" min="1" max="7">
+          </div>
+          <div class="form-group">
+            <label for="edit-dept-sort">Sort Order</label>
+            <input type="number" id="edit-dept-sort" name="sort_order" min="0">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="edit-dept-description">Description</label>
+          <textarea id="edit-dept-description" name="description" rows="3"></textarea>
+        </div>
+        <div class="form-group checkbox-group">
+          <label class="checkbox-label">
+            <input type="checkbox" name="is_active" id="edit-dept-active" value="true">
+            <span class="checkmark"></span>
+            Active
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('click', e => {
+      const editBtn = e.target.closest('[data-modal="#modal-edit-department"]');
+      if (editBtn) {
+        const dept = JSON.parse(editBtn.dataset.department);
+        document.getElementById('edit-dept-id').value = dept.id;
+        document.getElementById('edit-dept-faculty-id').value = dept.faculty_id;
+        document.getElementById('edit-dept-name').value = dept.name;
+        document.getElementById('edit-dept-slug').value = dept.slug;
+        document.getElementById('edit-dept-code').value = dept.code || '';
+        document.getElementById('edit-dept-degree').value = dept.degree_type || 'bachelor';
+        document.getElementById('edit-dept-years').value = dept.duration_years || 4;
+        document.getElementById('edit-dept-sort').value = dept.sort_order || 0;
+        document.getElementById('edit-dept-description').value = dept.description || '';
+        document.getElementById('edit-dept-active').checked = dept.is_active;
+        document.getElementById('form-edit-department').action = '/admin/departments/edit/' + dept.id;
+      }
+    });
+
+    document.querySelectorAll('[data-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelector(btn.dataset.modal).classList.add('open');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+    document.querySelectorAll('.modal-close, .modal-backdrop').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+        document.body.style.overflow = '';
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,29 +1,598 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <%- include('partials/head') %>
+    <%- include('partials/head', { title: 'Offline - Prepium' }) %>
     <style>
-        .off-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; }
-        .off-card { max-width: 420px; }
-        .off-ico {
-            width: 84px; height: 84px; margin: 0 auto 18px; border-radius: 24px;
-            background: var(--brand-soft); color: var(--brand);
-            display: flex; align-items: center; justify-content: center; font-size: 2rem;
+        :root {
+            --primary: #2563eb;
+            --primary-light: #3b82f6;
+            --primary-dark: #1d4ed8;
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --text: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --radius: 1rem;
+            --radius-lg: 1.5rem;
         }
-        .off-card h1 { font-size: 1.4rem; font-weight: 800; color: var(--text-primary); margin: 0 0 8px; }
-        .off-card p { font-size: 0.9rem; color: var(--text-secondary); line-height: 1.65; margin: 0 0 20px; }
-        .off-hint { font-size: 0.76rem; color: var(--text-muted); margin-top: 18px; line-height: 1.6; }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            line-height: 1.6;
+        }
+
+        .offline-container {
+            max-width: 480px;
+            width: 100%;
+            text-align: center;
+            background: var(--surface);
+            border-radius: var(--radius-lg);
+            padding: 3rem 2rem;
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--border);
+        }
+
+        .offline-icon {
+            width: 120px;
+            height: 120px;
+            margin: 0 auto 1.5rem;
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: var(--shadow-lg);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .offline-icon svg {
+            width: 60px;
+            height: 60px;
+            color: white;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4); }
+            50% { transform: scale(1.02); box-shadow: 0 0 0 20px rgba(37, 99, 235, 0); }
+        }
+
+        h1 {
+            font-size: 1.75rem;
+            font-weight: 800;
+            color: var(--text);
+            margin-bottom: 0.75rem;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1rem;
+            margin-bottom: 2rem;
+            max-width: 320px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .status-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.25rem;
+            background: #fef3c7;
+            border: 1px solid #fcd34d;
+            border-radius: 9999px;
+            color: #92400e;
+            font-weight: 600;
+            font-size: 0.875rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background: #f59e0b;
+            border-radius: 50%;
+            animation: blink 1.5s ease-in-out infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .features-offline {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 0.75rem;
+            margin: 2rem 0;
+            text-align: left;
+        }
+
+        .offline-feature {
+            display: flex;
+            align-items: center;
+            gap: 0.625rem;
+            padding: 0.875rem 1rem;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            transition: all 0.2s ease;
+        }
+
+        .offline-feature:hover {
+            border-color: var(--primary);
+            background: #eff6ff;
+        }
+
+        .feature-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            color: white;
+            flex-shrink: 0;
+        }
+
+        .feature-text {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .feature-title {
+            font-weight: 700;
+            font-size: 0.8125rem;
+            color: var(--text);
+        }
+
+        .feature-desc {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .retry-section {
+            margin-top: 2rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.875rem 1.75rem;
+            border: none;
+            border-radius: 0.75rem;
+            font-family: inherit;
+            font-weight: 700;
+            font-size: 0.9375rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-decoration: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            color: white;
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.4);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: var(--surface);
+            color: var(--text);
+            border: 1.5px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .sync-status {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-radius: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            color: #166534;
+        }
+
+        .sync-spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #bbf7d0;
+            border-top-color: #22c55e;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            flex-shrink: 0;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .sync-text {
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        .offline-tip {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            border-radius: 0.75rem;
+            font-size: 0.8125rem;
+            color: #92400e;
+        }
+
+        .offline-tip strong {
+            color: #78350f;
+        }
+
+        /* Online indicator */
+        .online-indicator {
+            position: fixed;
+            bottom: 1.5rem;
+            right: 1.5rem;
+            padding: 0.625rem 1rem;
+            background: #22c55e;
+            color: white;
+            border-radius: 9999px;
+            font-weight: 600;
+            font-size: 0.8125rem;
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+            box-shadow: var(--shadow-lg);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+
+        .online-indicator.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .online-indicator::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            background: #bbf7d0;
+            border-radius: 50%;
+            animation: blink 1.5s ease-in-out infinite;
+        }
+
+        @media (max-width: 480px) {
+            .offline-container {
+                padding: 2rem 1.5rem;
+                margin: 1rem;
+            }
+
+            h1 { font-size: 1.5rem; }
+            .offline-icon { width: 100px; height: 100px; }
+            .offline-icon svg { width: 50px; height: 50px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
     </style>
 </head>
 <body>
-    <div class="off-wrap">
-        <div class="off-card">
-            <div class="off-ico"><i class="fas fa-wifi" style="transform:rotate(55deg);"></i></div>
-            <h1>You're offline</h1>
-            <p>Prepium needs an internet connection for quizzes, AI tools and your study data. Reconnect to pick up where you left off.</p>
-            <button class="btn btn-primary" onclick="location.reload()"><i class="fas fa-rotate-right"></i> Try again</button>
-            <p class="off-hint">Your account and saved study materials are safe on the server — nothing is lost while you're offline.</p>
+    <div class="offline-container">
+        <div class="offline-icon" role="img" aria-label="Offline">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 1l22 22"></path>
+                <path d="M16.72 11.06A10.94 10.94 0 0 1 12 18c-3.43 0-6.48-1.73-8.28-4.41"></path>
+                <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
+                <path d="M10.71 5.05A10.94 10.94 0 0 1 12 3c3.43 0 6.48 1.73 8.28 4.41"></path>
+                <path d="M18.83 11.53a10.94 10.94 0 0 1-2.16 3.49"></path>
+            </svg>
+        </div>
+
+        <h1>You're Offline</h1>
+        <p class="subtitle">No internet connection detected. Some features may be limited.</p>
+
+        <div class="status-indicator" id="connectionStatus">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>Checking connection...</span>
+        </div>
+
+        <div class="features-offline" role="list" aria-label="Available offline features">
+            <article class="offline-feature" role="listitem">
+                <div class="feature-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                    </svg>
+                </div>
+                <div class="feature-text">
+                    <span class="feature-title">Saved Materials</span>
+                    <span class="feature-desc">PDFs, notes, slides</span>
+                </div>
+            </article>
+
+            <article class="offline-feature" role="listitem">
+                <div class="feature-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                    </svg>
+                </div>
+                <div class="feature-text">
+                    <span class="feature-title">Saved Lessons</span>
+                    <span class="feature-desc">AI-generated lessons</span>
+                </div>
+            </article>
+
+            <article class="offline-feature" role="listitem">
+                <div class="feature-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                        <path d="M8 21h8"></path>
+                        <path d="M12 17v4"></path>
+                    </svg>
+                </div>
+                <div class="feature-text">
+                    <span class="feature-title">Flashcards</span>
+                    <span class="feature-desc">Spaced repetition</span>
+                </div>
+            </article>
+
+            <article class="offline-feature" role="listitem">
+                <div class="feature-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                        <line x1="3" y1="10" x2="21" y2="10"></path>
+                    </svg>
+                </div>
+                <div class="feature-text">
+                    <span class="feature-title">Quiz History</span>
+                    <span class="feature-desc">Past attempts & scores</span>
+                </div>
+            </article>
+
+            <article class="offline-feature" role="listitem">
+                <div class="feature-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                </div>
+                <div class="feature-text">
+                    <span class="feature-title">Timetable</span>
+                    <span class="feature-desc">Class schedule</span>
+                </div>
+            </article>
+
+            <article class="offline-feature" role="listitem">
+                <div class="feature-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                        <polyline points="10 9 9 9 8 9"></polyline>
+                    </svg>
+                </div>
+                <div class="feature-text">
+                    <span class="feature-title">Notes</span>
+                    <span class="feature-desc">Your saved notes</span>
+                </div>
+            </article>
+        </div>
+
+        <div class="retry-section">
+            <button class="btn btn-primary" id="retryBtn" onclick="checkConnection()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M23 4v6h-6"></path>
+                    <path d="M1 20v-6h6"></path>
+                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"></path>
+                </svg>
+                <span id="retryText">Try Again</span>
+            </button>
+        </div>
+
+        <div class="sync-status" id="syncStatus" style="display: none;" role="status" aria-live="polite">
+            <div class="sync-spinner" aria-hidden="true"></div>
+            <span class="sync-text">Syncing offline changes...</span>
+        </div>
+
+        <div class="offline-tip" role="note">
+            <strong>Tip:</strong> Your changes are saved locally and will sync automatically when you're back online.
         </div>
     </div>
+
+    <div class="online-indicator" id="onlineIndicator" role="status" aria-live="polite">
+        <span>Back online! Syncing...</span>
+    </div>
+
+    <script>
+        // Check connection status
+        let isOnline = navigator.onLine;
+        let syncInProgress = false;
+
+        const statusEl = document.getElementById('connectionStatus');
+        const retryBtn = document.getElementById('retryBtn');
+        const retryText = document.getElementById('retryText');
+        const syncStatus = document.getElementById('syncStatus');
+        const onlineIndicator = document.getElementById('onlineIndicator');
+        const offlineContainer = document.querySelector('.offline-container');
+
+        async function checkConnection() {
+            if (syncInProgress) return;
+
+            retryBtn.disabled = true;
+            retryText.textContent = 'Checking...';
+
+            try {
+                const controller = new AbortController();
+                const timeout = setTimeout(() => controller.abort(), 5000);
+
+                const response = await fetch('/api/health', {
+                    method: 'HEAD',
+                    cache: 'no-cache',
+                    signal: controller.signal
+                });
+
+                clearTimeout(timeout);
+
+                if (response.ok) {
+                    handleOnline();
+                } else {
+                    handleOffline();
+                }
+            } catch (err) {
+                handleOffline();
+            }
+        }
+
+        function handleOnline() {
+            isOnline = true;
+            document.body.classList.add('online');
+            offlineContainer.classList.remove('offline');
+
+            statusEl.innerHTML = `
+                <span class="status-dot" style="background: #22c55e;"></span>
+                <span>Back online! Syncing...</span>
+            `;
+            statusEl.classList.remove('offline-status');
+            statusEl.classList.add('online-status');
+
+            retryBtn.style.display = 'none';
+            syncStatus.style.display = 'flex';
+
+            // Show online indicator
+            onlineIndicator.classList.add('show');
+
+            // Trigger sync
+            syncOfflineChanges();
+
+            // Hide indicator after 3 seconds
+            setTimeout(() => {
+                onlineIndicator.classList.remove('show');
+            }, 3000);
+        }
+
+        function handleOffline() {
+            isOnline = false;
+            document.body.classList.remove('online');
+            offlineContainer.classList.add('offline');
+
+            statusEl.innerHTML = `
+                <span class="status-dot" style="background: #f59e0b;"></span>
+                <span>Still offline. Checking again...</span>
+            `;
+            statusEl.classList.remove('online-status');
+            statusEl.classList.add('offline-status');
+
+            retryBtn.disabled = false;
+            retryText.textContent = 'Try Again';
+            syncStatus.style.display = 'none';
+            onlineIndicator.classList.remove('show');
+        }
+
+        async function syncOfflineChanges() {
+            syncInProgress = true;
+
+            try {
+                // Register background sync if available
+                if ('serviceWorker' in navigator && 'sync' in window.ServiceWorkerRegistration.prototype) {
+                    const registration = await navigator.serviceWorker.ready;
+                    await registration.sync.register('offline-sync');
+                }
+
+                // Process offline queue via API
+                const response = await fetch('/api/offline/sync', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+
+                if (response.ok) {
+                    setTimeout(() => {
+                        syncStatus.innerHTML = `
+                            <span class="sync-spinner" style="border-top-color: #22c55e;"></span>
+                            <span class="sync-text">Sync complete! Changes saved.</span>
+                        `;
+                        setTimeout(() => {
+                            syncStatus.style.display = 'none';
+                        }, 3000);
+                    } else {
+                        throw new Error('Sync failed');
+                    }
+                } catch (err) {
+                    console.error('Sync failed:', err);
+                    syncStatus.innerHTML = `
+                        <span style="color: #ef4444;">⚠</span>
+                        <span class="sync-text">Sync failed. Will retry automatically.</span>
+                    `;
+                } finally {
+                    syncInProgress = false;
+                }
+            }
+
+        // Check connection on load
+        checkConnection();
+
+        // Listen for online/offline events
+        window.addEventListener('online', () => {
+            setTimeout(checkConnection, 1000);
+        });
+
+        window.addEventListener('offline', () => {
+            handleOffline();
+        });
+
+        // Periodic connection check
+        setInterval(checkConnection, 30000);
+
+        // Retry button
+        document.getElementById('retryBtn').addEventListener('click', checkConnection);
+
+        // Register service worker
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.ready.then(reg => {
+                console.log('[SW] Service worker ready');
+            }).catch(err => console.warn('[SW] Registration failed:', err));
+        }
+    </script>
 </body>
 </html>

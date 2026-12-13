@@ -1,0 +1,158 @@
+<%- include('../partials/head', { title: 'Security Settings', user }) %>
+<body class="page-settings page-security">
+  <%- include('../partials/sidebar', { user, active: 'settings' }) %>
+  <%- include('../partials/mobile-nav', { user, active: 'settings' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <a href="/settings" class="breadcrumb-link">
+            <i class="fa fa-cog" aria-hidden="true"></i> Settings
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <span>Security</span>
+        </h1>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <nav class="settings-nav" aria-label="Settings sections">
+        <a href="/settings/profile" class="settings-nav-item">Profile</a>
+        <a href="/settings/security" class="settings-nav-item active">Security</a>
+        <a href="/settings/devices" class="settings-nav-item">Devices &amp; Sessions</a>
+        <a href="/settings/notifications" class="settings-nav-item">Notifications</a>
+        <a href="/settings/privacy" class="settings-nav-item">Privacy</a>
+      </nav>
+
+      <form action="/settings/security/password" method="POST" class="settings-form">
+        <div class="form-section">
+          <h2 class="section-title">
+            <i class="fa fa-lock" aria-hidden="true"></i> Change Password
+          </h2>
+          <p class="section-description">Use a strong, unique password. Minimum 8 characters.</p>
+
+          <div class="form-group">
+            <label for="current_password">Current Password *</label>
+            <input type="password" id="current_password" name="current_password" required autocomplete="current-password">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="new_password">New Password *</label>
+              <input type="password" id="new_password" name="new_password" required autocomplete="new-password" minlength="8">
+              <div class="password-strength" id="password-strength"></div>
+            </div>
+            <div class="form-group">
+              <label for="confirm_password">Confirm New Password *</label>
+              <input type="password" id="confirm_password" name="confirm_password" required autocomplete="new-password">
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">
+              <i class="fa fa-key" aria-hidden="true"></i> Update Password
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <form action="/settings/security/2fa" method="POST" class="settings-form">
+        <div class="form-section">
+          <h2 class="section-title">
+            <i class="fa fa-shield-alt" aria-hidden="true"></i> Two-Factor Authentication (2FA)
+          </h2>
+          <p class="section-description">Add an extra layer of security to your account.</p>
+
+          <div class="twofa-status">
+            <% if (user.two_factor_enabled) { %>
+              <div class="status-enabled">
+                <i class="fa fa-check-circle" aria-hidden="true"></i>
+                <span>2FA is <strong>enabled</strong></span>
+              </div>
+              <button type="submit" name="action" value="disable" class="btn btn-danger">
+                <i class="fa fa-times" aria-hidden="true"></i> Disable 2FA
+              </button>
+            <% } else { %>
+              <div class="status-disabled">
+                <i class="fa fa-times-circle" aria-hidden="true"></i>
+                <span>2FA is <strong>disabled</strong></span>
+              </div>
+              <button type="submit" name="action" value="enable" class="btn btn-primary">
+                <i class="fa fa-plus" aria-hidden="true"></i> Enable 2FA
+              </button>
+            <% } %>
+          </div>
+        </div>
+      </form>
+
+      <div class="settings-form">
+        <div class="form-section">
+          <h2 class="section-title">
+            <i class="fa fa-key" aria-hidden="true"></i> Recovery Codes
+          </h2>
+          <p class="section-description">Save these codes in a safe place. Each code can be used once to access your account if you lose your 2FA device.</p>
+          
+          <% if (user.recovery_codes && user.recovery_codes.length > 0) { %>
+            <div class="recovery-codes">
+              <% user.recovery_codes.forEach(code => { %>
+                <code><%= code %></code>
+              <% }) %>
+            </div>
+            <form action="/settings/security/regenerate-recovery" method="POST">
+              <button type="submit" class="btn btn-secondary" onclick="return confirm('This will invalidate all existing recovery codes and generate new ones. Continue?')">
+                <i class="fa fa-refresh" aria-hidden="true"></i> Regenerate Codes
+              </button>
+            </form>
+          <% } else { %>
+            <p class="text-muted">No recovery codes generated yet. Enable 2FA to generate them.</p>
+          <% } %>
+        </div>
+      </div>
+
+      <form action="/settings/security/sessions" method="POST" class="settings-form danger-zone">
+        <div class="form-section">
+          <h2 class="section-title danger">
+            <i class="fa fa-sign-out-alt" aria-hidden="true"></i> Active Sessions
+          </h2>
+          <p class="section-description">Manage devices currently logged into your account.</p>
+          <a href="/settings/devices" class="btn btn-secondary">
+            <i class="fa fa-desktop" aria-hidden="true"></i> Manage Devices &amp; Sessions
+          </a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Password strength meter
+    document.getElementById('new_password')?.addEventListener('input', function() {
+      const password = this.value;
+      const strengthEl = document.getElementById('password-strength');
+      let strength = 0;
+      
+      if (password.length >= 8) strength++;
+      if (/[A-Z]/.test(password)) strength++;
+      if (/[a-z]/.test(password)) strength++;
+      if (/[0-9]/.test(password)) strength++;
+      if (/[^A-Za-z0-9]/.test(password)) strength++;
+      
+      const labels = ['Very Weak', 'Weak', 'Fair', 'Strong', 'Very Strong'];
+      const colors = ['#dc3545', '#fd7e14', '#ffc107', '#28a745', '#20c997'];
+      
+      strengthEl.innerHTML = '<span style="color:' + colors[strength-1] + '">Password strength: ' + (labels[strength-1] || 'Very Weak') + '</span>';
+    });
+
+    // Password match validation
+    document.querySelector('form[action="/settings/security/password"]')?.addEventListener('submit', function(e) {
+      const newPass = document.getElementById('new_password').value;
+      const confirmPass = document.getElementById('confirm_password').value;
+      
+      if (newPass !== confirmPass) {
+        e.preventDefault();
+        alert('Passwords do not match!');
+      }
+    });
+  </script>
+</body>
+</html>

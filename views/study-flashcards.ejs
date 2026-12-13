@@ -1,259 +1,589 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <%- include('partials/head') %>
-    <style>
-        .status-bar { height: env(safe-area-inset-top, 0px); }
-        .page-content { padding: 0 1.5rem 1.5rem; }
+<%- include('../partials/head', { title: 'Flashcards | AI Tutor', user }) %>
+<body class="page-study page-flashcards">
+  <%- include('../partials/sidebar', { user, active: 'study' }) %>
+  <%- include('../partials/mobile-nav', { user, active: 'ai-tutor' }) %>
 
-        .fc-stats { display: flex; gap: 8px; padding: 1rem 0; }
-        .fc-stats .stat { flex: 1; background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; text-align: center; }
-        .fc-stats .stat .num { font-size: 1.15rem; font-weight: 800; }
-        .fc-stats .stat .lbl { font-size: 0.58rem; color: var(--text-secondary); font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; }
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <a href="/study" class="breadcrumb-link">
+            <i class="fa fa-graduation-cap" aria-hidden="true"></i> AI Tutor
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <span>Flashcards</span>
+        </h1>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" data-modal="#modal-create-deck">
+          <i class="fa fa-plus" aria-hidden="true"></i> Create Deck
+        </button>
+      </div>
+    </header>
 
-        .fc-3d { perspective: 1200px; margin-bottom: 12px; }
-        .fc-inner { position: relative; transform-style: preserve-3d; transition: transform 0.55s var(--ease-out); cursor: pointer; border-radius: var(--radius-lg); }
-        .fc-3d.flipped .fc-inner { transform: rotateY(180deg); }
-        .fc-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: var(--radius-lg); overflow: hidden; background: var(--surface-solid); border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
-        .fc-face.back { position: absolute; inset: 0; transform: rotateY(180deg); display: flex; align-items: center; justify-content: center; padding: 26px 24px; color: #fff; }
-        .fc-face .fc-front { font-size: 1.05rem; font-weight: 700; line-height: 1.5; color: var(--text-primary); }
-        .fc-back-text { font-size: 1rem; font-weight: 700; line-height: 1.55; text-align: center; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
-        .fc-hint { text-align: center; font-size: 0.62rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+    <div class="content-area">
+      <div class="page-header">
+        <h2><i class="fa fa-clone" aria-hidden="true"></i> Flashcards</h2>
+        <p class="text-muted">Spaced repetition for long-term retention</p>
+      </div>
 
-        .fc-nav { display: flex; gap: 8px; justify-content: center; }
-        .fc-nav button { padding: 12px 20px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-solid); font-family: inherit; font-weight: 700; font-size: 0.78rem; cursor: pointer; color: var(--text-primary); transition: var(--transition); display: flex; align-items: center; gap: 6px; }
-        .fc-nav button:active { transform: scale(0.95); }
-        .fc-nav button.primary { background: var(--brand-gradient); color: white; border: none; }
-
-        .empty-state { text-align: center; padding: 3rem 1.5rem; }
-        .empty-state i { font-size: 2.5rem; color: var(--border-solid); display: block; margin-bottom: 0.8rem; }
-        .empty-state h3 { font-size: 0.9rem; font-weight: 700; color: var(--text-secondary); margin: 0 0 4px; }
-        .empty-state p { font-size: 0.75rem; color: var(--text-muted); margin: 0; }
-
-        @media (min-width: 431px) { .app-shell { border-left: 1px solid var(--glass-border); border-right: 1px solid var(--glass-border); margin: 0 auto; } }
-    </style>
-    <%- include('partials/theme-toggle') %>
-</head>
-<body>
-<%- include('partials/sidebar') %>
-<div class="app-shell">
-    <div class="status-bar"></div>
-    
-    <div class="header-nav">
-        <a href="/study/course/<%= typeof courseId !== 'undefined' ? courseId : 0 %>" class="back-circle"><i class="fas fa-arrow-left"></i></a>
-        <div class="header-title">Flashcards</div>
-        <%- include('partials/drawer-trigger') %>
-    </div>
-
-    <div class="page-content">
-        <div class="fc-stats">
-            <div class="stat"><div class="num" id="totalCards">0</div><div class="lbl">Cards</div></div>
-            <div class="stat"><div class="num" id="currentCardNum">0</div><div class="lbl">Viewing</div></div>
+      <div class="flashcards-stats">
+        <div class="stat-card">
+          <span class="stat-value" id="stat-total-decks"><%= decks.length %></span>
+          <span class="stat-label">Decks</span>
         </div>
+        <div class="stat-card">
+          <span class="stat-value" id="stat-total-cards"><%= totalCards || 0 %></span>
+          <span class="stat-label">Cards</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-value" id="stat-due-cards"><%= dueCount || 0 %></span>
+          <span class="stat-label">Due Today</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-value" id="stat-mastered"><%= masteredCount || 0 %></span>
+          <span class="stat-label">Mastered</span>
+        </div>
+      </div>
 
-        <div id="fcContainer">
+      <div class="flashcards-tabs">
+        <button class="flashcard-tab-btn active" data-fc-tab="decks">
+          <i class="fa fa-th-large" aria-hidden="true"></i> Decks
+        </button>
+        <button class="flashcard-tab-btn" data-fc-tab="review">
+          <i class="fa fa-brain" aria-hidden="true"></i> Review Now (<%= dueCount || 0 %>)
+        </button>
+        <button class="flashcard-tab-btn" data-fc-tab="create">
+          <i class="fa fa-magic" aria-hidden="true"></i> AI Generate
+        </button>
+      </div>
+
+      <div class="flashcard-tab-panels">
+        <!-- Decks Panel -->
+        <div class="flashcard-tab-panel active" id="fc-panel-decks">
+          <div class="filters-bar">
+            <form class="filters-form" method="GET">
+              <div class="form-group">
+                <select name="course_id" aria-label="Filter by course" onchange="this.form.submit()">
+                  <option value="">All Courses</option>
+                  <% courses.forEach(c => { %>
+                    <option value="<%= c.id %>" <%= selectedCourse == c.id ? 'selected' : '' %>>
+                      <%= c.code %> - <%= c.title %>
+                    </option>
+                  <% }) %>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-secondary">Filter</button>
+            </form>
+          </div>
+
+          <% if (decks.length === 0) { %>
             <div class="empty-state">
-                <i class="fas fa-layer-group"></i>
-                <h3>No flashcards yet</h3>
-                <p>Generate flashcards from your course material</p>
+              <i class="fa fa-clone" aria-hidden="true"></i>
+              <h3>No decks yet</h3>
+              <p>Create a deck to start reviewing with spaced repetition</p>
+              <button class="btn btn-primary" data-modal="#modal-create-deck">
+                <i class="fa fa-plus" aria-hidden="true"></i> Create First Deck
+              </button>
             </div>
+          <% } else { %>
+            <div class="decks-grid">
+              <% decks.forEach(d => { %>
+                <article class="deck-card" data-deck-id="<%= d.id %>">
+                  <div class="deck-header">
+                    <h3><%= d.name %></h3>
+                    <span class="deck-badge <%= d.source_type %>"><%= d.source_type %></span>
+                  </div>
+                  <p class="deck-desc"><%= d.description || 'No description' %></p>
+                  <div class="deck-stats">
+                    <span class="stat"><%= d.card_count || 0 %> cards</span>
+                    <% if (d.due_count > 0) { %>
+                      <span class="stat due"><%= d.due_count %> due</span>
+                    <% } %>
+                    <span class="stat"><%= d.course_code || '' %></span>
+                  </div>
+                  <div class="deck-progress">
+                    <div class="progress-bar">
+                      <div class="progress-fill" style="width: <%= d.mastery_pct || 0 %>%"></div>
+                    </div>
+                    <span class="progress-text"><%= d.mastery_pct || 0 %>% mastered</span>
+                  </div>
+                  <div class="deck-actions">
+                    <a href="/api/flashcard-decks/<%= d.id %>/cards" class="btn btn-sm btn-primary" target="_blank">
+                      <i class="fa fa-clone" aria-hidden="true"></i> View Cards
+                    </a>
+                    <button class="btn btn-sm btn-primary" data-action="review-deck" data-id="<%= d.id %>">
+                      <i class="fa fa-brain" aria-hidden="true"></i> Review
+                    </button>
+                    <button class="btn btn-sm btn-secondary" data-action="generate-cards" data-id="<%= d.id %>">
+                      <i class="fa fa-magic" aria-hidden="true"></i> AI Generate
+                    </button>
+                    <button class="btn btn-sm btn-secondary" data-action="add-card" data-id="<%= d.id %>">
+                      <i class="fa fa-plus" aria-hidden="true"></i> Add Card
+                    </button>
+                    <button class="btn btn-sm btn-danger" data-action="delete-deck" data-id="<%= d.id %>">
+                      <i class="fa fa-trash" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </article>
+              <% }) %>
+            </div>
+          <% } %>
         </div>
 
-        <div class="count-picker" id="countPicker">
-            <button class="count-pill" onclick="setCardCount(5)">5</button>
-            <button class="count-pill active" onclick="setCardCount(10)">10</button>
-            <button class="count-pill" onclick="setCardCount(15)">15</button>
-            <button class="count-pill" onclick="setCardCount(20)">20</button>
+        <!-- Review Panel -->
+        <div class="flashcard-tab-panel" id="fc-panel-review">
+          <div id="review-session">
+            <% if (dueCount === 0) { %>
+              <div class="empty-state">
+                <i class="fa fa-check-circle" aria-hidden="true"></i>
+                <h3>All caught up!</h3>
+                <p>No cards due for review right now. Great job!</p>
+                <button class="btn btn-primary" data-modal="#modal-create-deck">
+                  <i class="fa fa-plus" aria-hidden="true"></i> Create New Deck
+                </button>
+              </div>
+            <% } else { %>
+              <div class="review-header">
+                <h3>Review Session (<%= dueCount %> cards due)</h3>
+                <div class="review-progress">
+                  <div class="progress-bar">
+                    <div class="progress-fill" id="review-progress-bar" style="width: 0%"></div>
+                  </div>
+                  <span id="review-progress-text">0 / <%= dueCount %></span>
+                </div>
+              </div>
+
+              <div class="flashcard-review" id="flashcard-review">
+                <!-- Flashcard will be rendered here -->
+              </div>
+
+              <div class="review-controls">
+                <button class="btn btn-secondary btn-lg" id="btn-again" data-rating="0">
+                  <i class="fa fa-times" aria-hidden="true"></i> Again
+                </button>
+                <button class="btn btn-warning btn-lg" id="btn-hard" data-rating="1">
+                  <i class="fa fa-frown" aria-hidden="true"></i> Hard
+                </button>
+                <button class="btn btn-info btn-lg" id="btn-good" data-rating="2">
+                  <i class="fa fa-smile" aria-hidden="true"></i> Good
+                </button>
+                <button class="btn btn-success btn-lg" id="btn-easy" data-rating="3">
+                  <i class="fa fa-star" aria-hidden="true"></i> Easy
+                </button>
+              </div>
+            <% } %>
+          </div>
         </div>
 
-        <div id="inlineError" class="inline-error" style="display:none">
-            <i class="fas fa-exclamation-circle"></i>
-            <span id="errorText" style="flex:1"></span>
-            <button onclick="generateFlashcards()"><i class="fas fa-redo"></i> Retry</button>
-        </div>
+        <!-- AI Generate Panel -->
+        <div class="flashcard-tab-panel" id="fc-panel-create">
+          <form action="/api/flashcard-decks/generate" method="POST" id="form-generate-cards" class="ai-generate-form">
+            <div class="form-section">
+              <h3><i class="fa fa-magic" aria-hidden="true"></i> AI Flashcard Generator</h3>
+              <p class="form-hint">Generate flashcards from your uploaded materials using AI</p>
+            </div>
 
-        <div class="fc-nav">
-            <button class="primary" onclick="generateFlashcards()"><i class="fas fa-magic"></i> Generate</button>
-            <button onclick="prevCard()"><i class="fas fa-chevron-left"></i></button>
-            <button onclick="nextCard()"><i class="fas fa-chevron-right"></i></button>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="gen-deck-select">Deck *</label>
+                <select id="gen-deck-select" name="deck_id" required>
+                  <option value="">Select or create a deck...</option>
+                  <% decks.forEach(d => { %>
+                    <option value="<%= d.id %>"><%= d.name %> (<%= d.course_code || 'General' %>)</option>
+                  <% }) %>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="gen-count">Number of Cards *</label>
+                <input type="number" id="gen-count" name="count" min="1" max="50" value="20" required>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="gen-difficulty">Difficulty</label>
+                <select id="gen-difficulty" name="difficulty">
+                  <option value="mixed">Mixed</option>
+                  <option value="easy">Easy</option>
+                  <option value="medium">Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="gen-materials">Source Materials</label>
+                <select id="gen-materials" name="material_ids" multiple size="4">
+                  <% materials.filter(m => m.status === 'ready').forEach(m => { %>
+                    <option value="<%= m.id %>"><%= m.title %> (<%= m.course_code || m.course_title %>)</option>
+                  <% }) %>
+                </select>
+                <small class="form-hint">Hold Ctrl/Cmd to select multiple. Leave empty to use all course materials.</small>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary btn-lg">
+                <i class="fa fa-magic" aria-hidden="true"></i> Generate Flashcards
+              </button>
+            </div>
+          </form>
+
+          <div id="gen-cards-result" class="ai-result hidden">
+            <h4>Generated Flashcards</h4>
+            <div class="generated-cards"></div>
+            <div class="form-actions">
+              <button class="btn btn-primary" id="btn-save-generated-cards">
+                <i class="fa fa-save" aria-hidden="true"></i> Save to Deck
+              </button>
+            </div>
+          </div>
         </div>
-        <div class="fc-nav" style="margin-top:6px">
-            <button onclick="deleteAllFlashcards()" style="color:var(--danger);border-color:#fecaca;background:var(--danger-soft)"><i class="fas fa-trash"></i> Delete all</button>
-        </div>
+      </div>
     </div>
+  </main>
 
-    <div style="height:40px"></div>
+  <!-- Create Deck Modal -->
+  <div class="modal" id="modal-create-deck" role="dialog" aria-labelledby="modal-create-deck-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-create-deck-title">Create Flashcard Deck</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/api/flashcard-decks" method="POST" class="modal-body">
+        <div class="form-group">
+          <label for="deck-name">Name *</label>
+          <input type="text" id="deck-name" name="name" required maxlength="200" placeholder="e.g., Organic Chemistry - Reaction Mechanisms">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="deck-course">Course</label>
+            <select id="deck-course" name="course_id">
+              <option value="">None</option>
+              <% courses.forEach(c => { %>
+                <option value="<%= c.id %>"><%= c.code %> - <%= c.title %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="deck-topic">Topic</label>
+            <select id="deck-topic" name="topic_id">
+              <option value="">None</option>
+              <% topics.filter(t => t.is_approved).forEach(t => { %>
+                <option value="<%= t.id %>"><%= t.title %></option>
+              <% }) %>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="deck-description">Description</label>
+          <textarea id="deck-description" name="description" rows="3" placeholder="What does this deck cover?"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="deck-source-type">Source Type</label>
+            <select id="deck-source-type" name="source_type">
+              <option value="manual">Manual</option>
+              <option value="ai_generated">AI Generated</option>
+              <option value="imported">Imported</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="deck-source-material">Source Material</label>
+            <select id="deck-source-material" name="source_material_id">
+              <option value="">None</option>
+              <% materials.filter(m => m.status === 'ready').forEach(m => { %>
+                <option value="<%= m.id %>"><%= m.title %></option>
+              <% }) %>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Deck</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
-    <%- include('partials/bottom-nav', { activeNav: 'study' }) %>
-</div>
-
-<script>
-var courseId = <%= courseId %>;
-var courseName = <%- JSON.stringify(typeof courseName !== 'undefined' ? courseName : '') %>;
-var flashcards = [];
-var currentIndex = 0;
-var cardCount = 10;
-
-function setCardCount(n) {
-    cardCount = n;
-    document.querySelectorAll('.count-pill').forEach(function(p) {
-        p.classList.toggle('active', parseInt(p.textContent) === n);
+  <script>
+    // Tab switching
+    document.querySelectorAll('.flashcard-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.flashcard-tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.flashcard-tab-panel').forEach(p => p.classList.remove('active'));
+        
+        btn.classList.add('active');
+        document.getElementById('fc-panel-' + btn.dataset.fcTab).classList.add('active');
+      });
     });
-}
 
-function loadFlashcards() {
-    hideInlineError();
-    fetch('/api/study/flashcards?courseId=' + courseId)
-    .then(function(r){ return r.json().catch(function(){ return { flashcards: [] }; }); })
-    .then(function(d) {
-        if (d.flashcards && d.flashcards.length > 0) {
-            flashcards = d.flashcards;
-            currentIndex = 0;
-            renderCurrentCard();
+    // Modal handling
+    document.querySelectorAll('[data-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelector(btn.dataset.modal).classList.add('open');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+    document.querySelectorAll('.modal-close, .modal-backdrop').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+        document.body.style.overflow = '';
+      });
+    });
+
+    // Flashcard review logic
+    let reviewQueue = [];
+    let currentIndex = 0;
+    let currentCard = null;
+    let isFlipped = false;
+
+    async function loadReviewQueue() {
+      try {
+        const res = await fetch('/api/flashcards/due?limit=50');
+        const data = await res.json();
+        reviewQueue = data.due || [];
+        currentIndex = 0;
+        if (reviewQueue.length > 0) {
+          renderCurrentCard();
         } else {
-            document.getElementById('totalCards').textContent = (d.flashcards ? d.flashcards.length : 0);
+          document.getElementById('review-session').innerHTML = `
+            <div class="empty-state">
+              <i class="fa fa-check-circle"></i>
+              <h3>All caught up!</h3>
+              <p>No cards due for review right now. Great job!</p>
+            </div>
+          `;
         }
-    }).catch(function(e){ console.warn('flashcards load failed', e); });
-}
-
-var gradients = [
-    ['#667eea', '#764ba2'], ['#f093fb', '#f5576c'], ['#4facfe', '#00f2fe'],
-    ['#43e97b', '#38f9d7'], ['#fa709a', '#fee140'], ['#a18cd1', '#fbc2eb'],
-    ['#fccb90', '#d57eeb'], ['#e0c3fc', '#8ec5fc'], ['#f5576c', '#ff6f91'],
-    ['#30cfd0', '#330867'], ['#ffecd2', '#fcb69f'], ['#89f7fe', '#66a6ff']
-];
-
-function getCardColors(text) {
-    var h = 0;
-    for (var i = 0; i < (text || '').length; i++) { h = ((h << 5) - h) + text.charCodeAt(i); h |= 0; }
-    var idx = Math.abs(h) % gradients.length;
-    return gradients[idx];
-}
-
-function cardSvg(c, fg) {
-    var letter = (c.front || '?').charAt(0).toUpperCase();
-    return '<svg width="100%" height="120" viewBox="0 0 300 120" style="border-radius:16px 16px 0 0;display:block">' +
-        '<defs><linearGradient id="g' + c.id + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
-        '<stop offset="0%" style="stop-color:' + fg[0] + '"/>' +
-        '<stop offset="100%" style="stop-color:' + fg[1] + '"/></linearGradient></defs>' +
-        '<rect width="300" height="120" rx="16" fill="url(#g' + c.id + ')" opacity="0.15"/>' +
-        '<circle cx="240" cy="30" r="40" fill="' + fg[0] + '" opacity="0.08"/>' +
-        '<circle cx="60" cy="90" r="30" fill="' + fg[1] + '" opacity="0.08"/>' +
-        '<text x="24" y="80" font-family="Plus Jakarta Sans,sans-serif" font-size="64" font-weight="800" fill="' + fg[0] + '" opacity="0.2">' + letter + '</text>' +
-        '</svg>';
-}
-
-function showSkeleton() {
-    document.getElementById('fcContainer').innerHTML =
-        '<div class="skeleton skeleton-card"></div>' +
-        '<div class="skeleton skeleton-text" style="margin:0 auto 6px;width:40%"></div>' +
-        '<div class="skeleton skeleton-text short" style="margin:0 auto"></div>';
-}
-
-function hideInlineError() {
-    document.getElementById('inlineError').style.display = 'none';
-}
-
-function showInlineError(msg) {
-    document.getElementById('errorText').textContent = msg;
-    document.getElementById('inlineError').style.display = 'flex';
-}
-
-function renderCurrentCard() {
-    var container = document.getElementById('fcContainer');
-    document.getElementById('totalCards').textContent = flashcards.length;
-    if (flashcards.length === 0) {
-        container.innerHTML = '<div class="empty-state reveal"><i class="fas fa-layer-group"></i><h3>No flashcards yet</h3><p>Generate flashcards from your course material</p></div>';
-        document.getElementById('currentCardNum').textContent = '0';
-        return;
+      } catch (e) {
+        console.error('Failed to load review queue:', e);
+      }
     }
-    document.getElementById('currentCardNum').textContent = currentIndex + 1;
-    var fc = flashcards[currentIndex];
-    var colors = getCardColors(fc.front);
-    container.innerHTML = '<div class="fc-3d reveal" id="fc3d" onclick="flipCard()">' +
-        '<div class="fc-inner">' +
-        '<div class="fc-face front">' +
-        cardSvg(fc, colors) +
-        '<button onclick="event.stopPropagation();deleteCard(' + fc.id + ')" title="Delete" style="position:absolute;top:12px;right:12px;z-index:2;width:30px;height:30px;border-radius:9px;border:none;background:rgba(255,255,255,0.85);cursor:pointer;color:var(--danger);font-size:0.7rem;display:flex;align-items:center;justify-content:center"><i class="fas fa-trash"></i></button>' +
-        '<div style="padding:22px 24px 14px;min-height:110px;display:flex;align-items:center"><div class="fc-front">' + escapeHtml(fc.front || '(empty)') + '</div></div>' +
-        '<div style="padding:0 24px 14px;font-size:0.6rem;color:var(--text-muted);font-weight:700;text-transform:uppercase;letter-spacing:0.5px">Front · tap to flip</div>' +
-        '</div>' +
-        '<div class="fc-face back" style="background:linear-gradient(135deg,' + colors[0] + ',' + colors[1] + ')">' +
-        '<div class="fc-back-text">' + escapeHtml(fc.back || '(empty)') + '</div>' +
-        '</div>' +
-        '</div></div>' +
-        '<div class="fc-hint">Card ' + (currentIndex + 1) + ' of ' + flashcards.length + '</div>';
-}
 
-function nextCard() {
-    if (flashcards.length === 0) return;
-    currentIndex = (currentIndex + 1) % flashcards.length;
-    renderCurrentCard();
-}
+    function renderCurrentCard() {
+      if (currentIndex >= reviewQueue.length) {
+        document.getElementById('review-session').innerHTML = `
+          <div class="empty-state success">
+            <i class="fa fa-trophy"></i>
+            <h3>Session Complete!</h3>
+            <p>You reviewed ${reviewQueue.length} cards.</p>
+            <button class="btn btn-primary" onclick="loadReviewQueue()">Review More</button>
+          </div>
+        `;
+        return;
+      }
 
-function prevCard() {
-    if (flashcards.length === 0) return;
-    currentIndex = (currentIndex - 1 + flashcards.length) % flashcards.length;
-    renderCurrentCard();
-}
+      currentCard = reviewQueue[currentIndex];
+      isFlipped = false;
+      
+      document.getElementById('review-progress-bar').style.width = 
+        ((currentIndex + 1) / reviewQueue.length * 100) + '%';
+      document.getElementById('review-progress-text').textContent = 
+        `${currentIndex + 1} / ${reviewQueue.length}`;
 
-function generateFlashcards() {
-    hideInlineError();
-    showSkeleton();
-    fetch('/api/study/flashcards/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ courseId: courseId, topicTitle: courseName, count: cardCount })
-    }).then(function(r) { return r.json(); }).then(function(d) {
-        if (d.success && d.count > 0) {
-            Swal.fire({ icon: 'success', text: d.count + ' flashcards created!', timer: 1200, showConfirmButton: false });
-            loadFlashcards();
+      const container = document.getElementById('flashcard-review');
+      container.innerHTML = `
+        <article class="flashcard" id="current-flashcard" tabindex="0">
+          <div class="flashcard-inner">
+            <div class="flashcard-front">
+              <div class="flashcard-content">${currentCard.front}</div>
+              <div class="flashcard-hint"><i class="fa fa-mouse-pointer"></i> Click to reveal</div>
+            </div>
+            <div class="flashcard-back">
+              <div class="flashcard-content">${currentCard.back}</div>
+              ${currentCard.hint ? `<div class="flashcard-hint">${currentCard.hint}</div>` : ''}
+              <div class="flashcard-difficulty">
+                <span class="badge badge-${currentCard.difficulty}">${currentCard.difficulty}</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+
+      // Flip on click
+      document.getElementById('current-flashcard')?.addEventListener('click', () => {
+        const card = document.getElementById('current-flashcard');
+        if (card) {
+          card.classList.toggle('flipped');
+          isFlipped = !isFlipped;
+        }
+      });
+    }
+
+    // Rating buttons
+    document.querySelectorAll('#btn-again, #btn-hard, #btn-good, #btn-easy').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!currentCard) return;
+        
+        const rating = parseInt(btn.dataset.rating);
+        try {
+          const res = await fetch('/api/flashcards/review', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              flashcard_id: currentCard.id,
+              rating: rating,
+              deck_id: currentCard.deck_id
+            })
+          });
+          
+          if (res.ok) {
+            currentIndex++;
+            renderCurrentCard();
+          } else {
+            alert('Failed to save review');
+          }
+        } catch (e) {
+          alert('Error: ' + e.message);
+        }
+      });
+    });
+
+    // Keyboard shortcuts for review
+    document.addEventListener('keydown', (e) => {
+      if (document.getElementById('fc-panel-review').classList.contains('active')) {
+        if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          const card = document.getElementById('current-flashcard');
+          if (card && !isFlipped) card.click();
+        }
+        if (e.key === '1') document.getElementById('btn-again')?.click();
+        if (e.key === '2') document.getElementById('btn-hard')?.click();
+        if (e.key === '3') document.getElementById('btn-good')?.click();
+        if (e.key === '4') document.getElementById('btn-easy')?.click();
+      }
+    });
+
+    // Modal handling
+    document.querySelectorAll('[data-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelector(btn.dataset.modal).classList.add('open');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+    document.querySelectorAll('.modal-close, .modal-backdrop').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+        document.body.style.overflow = '';
+      });
+    });
+
+    // Initialize review on tab switch
+    document.querySelector('[data-fc-tab="review"]')?.addEventListener('click', () => {
+      if (reviewQueue.length === 0) loadReviewQueue();
+    });
+
+    // AI Generate form
+    document.getElementById('form-generate-cards')?.addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const form = this;
+      const btn = form.querySelector('button[type="submit"]');
+      const resultEl = document.getElementById('gen-cards-result');
+      const cardsEl = document.querySelector('.generated-cards');
+      
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Generating...';
+      resultEl.classList.add('hidden');
+      
+      try {
+        const formData = new FormData(form);
+        const res = await fetch('/api/flashcard-decks/' + formData.get('deck_id') + '/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(formData))
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+          cardsEl.innerHTML = data.cards.map((c, i) => `
+            <div class="generated-card">
+              <h5>Card ${i+1}</h5>
+              <div class="card-preview">
+                <div class="side front"><strong>Front:</strong> ${c.front}</div>
+                <div class="side back"><strong>Back:</strong> ${c.back}</div>
+              </div>
+              <div class="card-meta">
+                <span class="badge badge-${c.difficulty}">${c.difficulty}</span>
+                ${c.tags?.map(t => '<span class="tag">' + t + '</span>').join(' ') || ''}
+              </div>
+            </div>
+          `).join('');
+          resultEl.classList.remove('hidden');
+          resultEl.dataset.generated = JSON.stringify(data.cards);
         } else {
-            showSkeleton();
-            document.getElementById('fcContainer').innerHTML = '<div class="empty-state"><i class="fas fa-layer-group"></i><h3>No flashcards yet</h3><p>Generate flashcards from your course material</p></div>';
-            showInlineError(d.error || 'Could not generate flashcards');
+          alert('Error: ' + data.error);
         }
-    }).catch(function(e) {
-        document.getElementById('fcContainer').innerHTML = '<div class="empty-state"><i class="fas fa-layer-group"></i><h3>No flashcards yet</h3><p>Generate flashcards from your course material</p></div>';
-        showInlineError(e.message || 'Network error');
+      } catch (e) {
+        alert('Error: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa fa-magic"></i> Generate Flashcards';
+      }
     });
-}
 
-function deleteCard(id) {
-    Swal.fire({ title: 'Delete card?', icon: 'warning', showCancelButton: true, confirmButtonText: 'Delete' }).then(res => {
-        if (res.isConfirmed) {
-            fetch('/api/study/flashcards/delete/' + id, { method: 'POST' })
-            .then(r => r.json()).then(d => {
-                if (d.success) loadFlashcards();
-            });
+    document.getElementById('btn-save-generated-cards')?.addEventListener('click', async function() {
+      const resultEl = document.getElementById('gen-cards-result');
+      if (!resultEl.dataset.generated) return;
+      
+      const cards = JSON.parse(resultEl.dataset.generated);
+      const deckId = document.getElementById('gen-deck-select').value;
+      
+      const btn = this;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Saving...';
+      
+      try {
+        const results = [];
+        for (const c of cards) {
+          const res = await fetch('/api/flashcard-decks/' + deckId + '/cards', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...c, deck_id: deckId })
+          });
+          results.push(await res.json());
         }
+        alert('Saved ' + results.length + ' flashcards to deck!');
+        resultEl.classList.add('hidden');
+      } catch (e) {
+        alert('Error: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa fa-save"></i> Save to Deck';
+      }
     });
-}
 
-function flipCard() {
-    var card = document.getElementById('fc3d');
-    if (!card) return;
-    card.classList.toggle('flipped');
-}
-
-function escapeHtml(text) {
-    return (text || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
-
-function deleteAllFlashcards() {
-    Swal.fire({ title: 'Delete all flashcards?', text: 'This cannot be undone for this course.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Delete all', confirmButtonColor: '#dc2626' }).then(function(res) {
-        if (res.isConfirmed) {
-            fetch('/api/study/flashcards/delete-all', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ courseId: courseId }) })
-            .then(function(r){ return r.json(); })
-            .then(function(d) {
-                if (d.success) { Swal.fire({ icon: 'success', text: d.deleted + ' flashcards deleted', timer: 1500, showConfirmButton: false }); loadFlashcards(); }
-                else Swal.fire({ icon: 'error', text: d.error });
-            });
-        }
+    // Deck actions
+    document.querySelectorAll('[data-action="review-deck"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelector('[data-fc-tab="review"]').click();
+        // TODO: Filter review queue to specific deck
+      });
     });
-}
 
-loadFlashcards();
-</script>
+    document.querySelectorAll('[data-action="generate-cards"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelector('[data-fc-tab="create"]').click();
+        document.getElementById('gen-deck-select').value = btn.dataset.id;
+      });
+    });
+
+    document.querySelectorAll('[data-action="add-card"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        alert('Add card to deck: ' + btn.dataset.id);
+      });
+    });
+
+    document.querySelectorAll('[data-action="delete-deck"]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Delete this deck and all its cards?')) return;
+        const id = btn.dataset.id;
+        try {
+          const res = await fetch('/api/flashcard-decks/' + id, { method: 'DELETE' });
+          if (res.ok) btn.closest('.deck-card').remove();
+          else alert('Failed to delete');
+        } catch (e) { alert('Error: ' + e.message); }
+      });
+    });
+  </script>
 </body>
 </html>

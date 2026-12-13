@@ -1,0 +1,555 @@
+<%- include('../partials/head', { title: 'Question Paper Scanner | AI Tutor', user }) %>
+<body class="page-study page-scanner">
+  <%- include('../partials/sidebar', { user, active: 'study' }) %>
+  <%- include('../partials/mobile-nav', { user, active: 'ai-tutor' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <a href="/study" class="breadcrumb-link">
+            <i class="fa fa-graduation-cap" aria-hidden="true"></i> AI Tutor
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <span>Question Paper Scanner</span>
+        </h1>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" data-modal="#modal-upload-scan">
+          <i class="fa fa-upload" aria-hidden="true"></i> Upload Paper
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <div class="page-header">
+        <h2><i class="fa fa-scanner" aria-hidden="true"></i> Question Paper Scanner</h2>
+        <p class="text-muted">Upload past question papers and let AI extract questions for practice</p>
+      </div>
+
+      <div class="scanner-steps">
+        <div class="step active" data-step="1">
+          <div class="step-number">1</div>
+          <div class="step-label">Upload</div>
+        </div>
+        <div class="step" data-step="2">
+          <div class="step-number">2</div>
+          <div class="step-label">Review</div>
+        </div>
+        <div class="step" data-step="3">
+          <div class="step-number">3</div>
+          <div class="step-label">Convert</div>
+        </div>
+      </div>
+
+      <div class="scanner-tabs">
+        <button class="scanner-tab-btn active" data-scanner-tab="upload">
+          <i class="fa fa-upload" aria-hidden="true"></i> Upload
+        </button>
+        <button class="scanner-tab-btn" data-scanner-tab="review">
+          <i class="fa fa-eye" aria-hidden="true"></i> Review
+        </button>
+        <button class="scanner-tab-btn" data-scanner-tab="manage">
+          <i class="fa fa-cogs" aria-hidden="true"></i> Manage
+        </button>
+      </div>
+
+      <div class="scanner-tab-panels">
+        <!-- Upload Panel -->
+        <div class="scanner-tab-panel active" id="scanner-panel-upload">
+          <div class="upload-area" id="drop-zone">
+            <div class="upload-icon">
+              <i class="fa fa-cloud-upload-alt" aria-hidden="true"></i>
+            </div>
+            <h3>Drag & drop a question paper here</h3>
+            <p>or click to browse</p>
+            <p class="upload-hint">Supported: PDF, JPG, PNG, TIFF (Max 25MB)</p>
+            <input type="file" id="file-input" accept=".pdf,.jpg,.jpeg,.png,.tiff,.tif" hidden>
+            <button class="btn btn-primary btn-lg" id="btn-browse">
+              <i class="fa fa-folder-open" aria-hidden="true"></i> Browse Files
+            </button>
+          </div>
+
+          <div class="upload-options">
+            <div class="form-group">
+              <label for="scan-course">Course (optional)</label>
+              <select id="scan-course">
+                <option value="">None</option>
+                <% courses.forEach(c => { %>
+                  <option value="<%= c.id %>"><%= c.code %> - <%= c.title %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="form-group checkbox-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="auto-process" name="auto_process" value="on" checked>
+                <span class="checkmark"></span>
+                Auto-process after upload (OCR + AI extraction)
+              </label>
+            </div>
+          </div>
+
+          <div class="upload-progress hidden" id="upload-progress">
+            <div class="progress-bar">
+              <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+            </div>
+            <div class="progress-status" id="progress-status">Preparing upload...</div>
+          </div>
+
+          <div class="upload-result hidden" id="upload-result">
+            <div class="result-card success">
+              <i class="fa fa-check-circle" aria-hidden="true"></i>
+              <h4>Upload Successful!</h4>
+              <p>Paper: <span id="result-filename"></span></p>
+              <p>Size: <span id="result-size"></span></p>
+              <div class="result-actions">
+                <button class="btn btn-primary" id="btn-go-review">
+                  <i class="fa fa-arrow-right" aria-hidden="true"></i> Go to Review
+                </button>
+                <button class="btn btn-secondary" id="btn-upload-another">
+                  <i class="fa fa-plus" aria-hidden="true"></i> Upload Another
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Review Panel -->
+        <div class="scanner-tab-panel" id="scanner-panel-review">
+          <div class="panel-header">
+            <h3><i class="fa fa-eye" aria-hidden="true"></i> Review Extracted Questions</h3>
+            <select id="review-paper-select" class="paper-selector">
+              <option value="">Select a scanned paper...</option>
+              <% scannedPapers.forEach(p => { %>
+                <option value="<%= p.id %>" <%= selectedPaper == p.id ? 'selected' : '' %>>
+                  <%= p.original_filename %> (<%= p.total_questions || 0 %> questions)
+                </option>
+              <% }) %>
+            </select>
+          </div>
+
+          <div id="review-content">
+            <% if (!selectedPaper) { %>
+              <div class="empty-state">
+                <i class="fa fa-file-text" aria-hidden="true"></i>
+                <h3>Select a paper to review</h3>
+                <p>Choose a scanned paper from the dropdown above</p>
+              </div>
+            <% } else { %>
+              <div class="paper-header">
+                <h4><%= selectedPaper.original_filename %></h4>
+                <div class="paper-meta">
+                  <span class="status-badge <%= selectedPaper.status %>"><%= selectedPaper.status %></span>
+                  <span><%= selectedPaper.total_questions || 0 %> questions</span>
+                  <span>OCR Confidence: <%= selectedPaper.ocr_confidence || 'N/A' %>%</span>
+                </div>
+              </div>
+
+              <div class="review-actions">
+                <button class="btn btn-primary" id="btn-process-scan" data-id="<%= selectedPaper.id %>" <%= selectedPaper.status === 'ready' ? 'disabled' : '' %>>
+                  <i class="fa fa-magic" aria-hidden="true"></i> Process with AI
+                </button>
+                <button class="btn btn-primary" id="btn-convert-quiz" data-id="<%= selectedPaper.id %>" <%= (selectedPaper.reviewed_count || 0) === 0 ? 'disabled' : '' %>>
+                  <i class="fa fa-magic" aria-hidden="true"></i> Convert to Quiz
+                </button>
+                <button class="btn btn-secondary" id="btn-export-questions" data-id="<%= selectedPaper.id %>">
+                  <i class="fa fa-download" aria-hidden="true"></i> Export JSON
+                </button>
+              </div>
+
+              <div class="questions-list" id="questions-list">
+                <% if (scannedQuestions.length === 0) { %>
+                  <div class="empty-state">
+                    <i class="fa fa-question-circle" aria-hidden="true"></i>
+                    <h3>No questions extracted yet</h3>
+                    <p>Click "Process with AI" to extract questions from this paper</p>
+                  </div>
+                <% } else { %>
+                  <% scannedQuestions.forEach(q => { %>
+                    <article class="scanned-question-card" data-question-id="<%= q.id %>">
+                      <div class="question-header">
+                        <span class="question-number">Q<%= q.question_number %></span>
+                        <span class="confidence-badge <%= q.confidence >= 80 ? 'high' : q.confidence >= 50 ? 'medium' : 'low' %>">
+                          <%= q.confidence || 0 %>% confident
+                        </span>
+                        <span class="review-badge <%= q.is_reviewed ? 'reviewed' : 'pending' %>">
+                          <%= q.is_reviewed ? 'Reviewed' : 'Pending' %>
+                        </span>
+                      </div>
+                      <div class="question-content">
+                        <p class="question-stem"><%= q.stem %></p>
+                        <% if (q.options && q.options.length > 0) { %>
+                          <div class="question-options">
+                            <% q.options.forEach((opt, i) => { %>
+                              <label class="option-label">
+                                <input type="radio" name="q<%= q.id %>" disabled <%= opt.is_correct ? 'checked' : '' %>>
+                                <span><%= String.fromCharCode(65+i) %>. <%= opt.text %></span>
+                              </label>
+                            <% }) %>
+                          </div>
+                        <% } %>
+                        <% if (q.explanation) { %>
+                          <p class="question-explanation"><strong>Explanation:</strong> <%= q.explanation %></p>
+                        <% } %>
+                      </div>
+                      <div class="question-actions">
+                        <button class="btn btn-sm btn-secondary" data-action="edit-question" data-id="<%= q.id %>">
+                          <i class="fa fa-edit" aria-hidden="true"></i> Edit
+                        </button>
+                        <button class="btn btn-sm btn-success" data-action="approve-question" data-id="<%= q.id %>" <%= q.is_reviewed ? 'disabled' : '' %>>
+                          <i class="fa fa-check" aria-hidden="true"></i> Approve
+                        </button>
+                        <button class="btn btn-sm btn-danger" data-action="delete-question" data-id="<%= q.id %>">
+                          <i class="fa fa-trash" aria-hidden="true"></i> Delete
+                        </button>
+                      </div>
+                    </article>
+                  <% }) %>
+                </div>
+              <% } %>
+            </div>
+          </div>
+        </div>
+
+        <!-- Manage Panel -->
+        <div class="scanner-tab-panel" id="scanner-panel-manage">
+          <div class="panel-header">
+            <h3><i class="fa fa-cogs" aria-hidden="true"></i> Manage Scanned Papers</h3>
+          </div>
+
+          <% if (scannedPapers.length === 0) { %>
+            <div class="empty-state">
+              <i class="fa fa-file-text" aria-hidden="true"></i>
+              <h3>No scanned papers yet</h3>
+              <p>Upload question papers to get started</p>
+              <button class="btn btn-primary" data-modal="#modal-upload-scan">Upload Paper</button>
+            </div>
+          <% } else { %>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>File</th>
+                    <th>Course</th>
+                    <th>Questions</th>
+                    <th>Status</th>
+                    <th>OCR Confidence</th>
+                    <th>Uploaded</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% scannedPapers.forEach(p => { %>
+                    <tr>
+                      <td>
+                        <strong><%= p.original_filename %></strong>
+                        <br><small><%= (p.file_size / 1024 / 1024).toFixed(1) %> MB</small>
+                      </td>
+                      <td><%= p.course_code || '—' %></td>
+                      <td><%= p.total_questions || 0 %></td>
+                      <td>
+                        <span class="status-badge <%= p.status %>"><%= p.status %></span>
+                      </td>
+                      <td><%= p.ocr_confidence || '—' %>%</td>
+                      <td><%= new Date(p.created_at).toLocaleDateString() %></td>
+                      <td class="actions-cell">
+                        <a href="/api/scanned-papers/<%= p.id %>" class="btn-icon" target="_blank" aria-label="View">
+                          <i class="fa fa-eye" aria-hidden="true"></i>
+                        </a>
+                        <button class="btn-icon" data-action="process-scan" data-id="<%= p.id %>" <%= p.status === 'ready' ? 'disabled' : '' %> aria-label="Process">
+                          <i class="fa fa-magic" aria-hidden="true"></i>
+                        </button>
+                        <button class="btn-icon" data-action="convert-quiz" data-id="<%= p.id %>" aria-label="Convert to Quiz">
+                          <i class="fa fa-magic" aria-hidden="true"></i>
+                        </button>
+                        <form action="/api/scanned-papers/<%= p.id %>" method="POST" style="display:inline" onsubmit="return confirm('Delete this scanned paper?')">
+                          <button type="submit" class="btn-icon danger" aria-label="Delete">
+                            <i class="fa fa-trash" aria-hidden="true"></i>
+                          </button>
+                        </form>
+                      </td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Upload Scan Modal -->
+  <div class="modal" id="modal-upload-scan" role="dialog" aria-labelledby="modal-upload-scan-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-upload-scan-title">Upload Question Paper</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/api/scanned-papers" method="POST" enctype="multipart/form-data" class="modal-body">
+        <div class="form-group">
+          <label for="scan-course">Course</label>
+          <select id="scan-course" name="course_id">
+            <option value="">None</option>
+            <% courses.forEach(c => { %>
+              <option value="<%= c.id %>"><%= c.code %> - <%= c.title %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="scan-file">File *</label>
+          <input type="file" id="scan-file" name="file" required accept=".pdf,.jpg,.jpeg,.png,.tiff,.tif">
+          <small class="form-hint">Max 25MB. PDF or images (JPG, PNG, TIFF)</small>
+        </div>
+        <div class="form-group checkbox-group">
+          <label class="checkbox-label">
+            <input type="checkbox" name="auto_process" value="on" checked>
+            <span class="checkmark"></span>
+            Auto-process after upload (OCR + AI extraction)
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Upload & Process</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Tab switching
+    document.querySelectorAll('.scanner-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.scanner-tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.scanner-tab-panel').forEach(p => p.classList.remove('active'));
+        
+        btn.classList.add('active');
+        document.getElementById('scanner-panel-' + btn.dataset.scannerTab).classList.add('active');
+      });
+    });
+
+    // Paper selector
+    document.getElementById('review-paper-select')?.addEventListener('change', function() {
+      window.location.href = '/scanner?paper=' + this.value;
+    });
+
+    // Drag & drop upload
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const browseBtn = document.getElementById('btn-browse');
+    const progressEl = document.getElementById('upload-progress');
+    const progressFill = document.getElementById('progress-fill');
+    const progressStatus = document.getElementById('progress-status');
+    const resultEl = document.getElementById('upload-result');
+    const resultFilename = document.getElementById('result-filename');
+    const resultSize = document.getElementById('result-size');
+
+    browseBtn?.addEventListener('click', () => fileInput.click());
+
+    dropZone?.addEventListener('click', (e) => {
+      if (e.target === dropZone || e.target.closest('.upload-icon') || e.target.closest('h3') || e.target.closest('p')) {
+        fileInput.click();
+      }
+    });
+
+    dropZone?.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('drag-over');
+    });
+
+    dropZone?.addEventListener('dragleave', () => {
+      dropZone.classList.remove('drag-over');
+    });
+
+    dropZone?.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      if (e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        handleFileUpload(fileInput.files[0]);
+      }
+    });
+
+    fileInput?.addEventListener('change', () => {
+      if (fileInput.files.length) handleFileUpload(fileInput.files[0]);
+    });
+
+    async function handleFileUpload(file) {
+      if (!file) return;
+      
+      const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/tiff'];
+      if (!allowedTypes.includes(file.type)) {
+        alert('Invalid file type. Please upload PDF, JPG, PNG, or TIFF.');
+        return;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        alert('File too large. Maximum size is 25MB.');
+        return;
+      }
+
+      dropZone.classList.add('hidden');
+      progressEl.classList.remove('hidden');
+      resultEl.classList.add('hidden');
+      progressFill.style.width = '0%';
+      progressStatus.textContent = 'Uploading...';
+
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('course_id', document.getElementById('scan-course').value || '');
+      formData.append('auto_process', document.getElementById('auto-process').checked ? 'on' : 'off');
+
+      try {
+        const xhr = new XMLHttpRequest();
+        xhr.upload.addEventListener('progress', (e) => {
+          if (e.lengthComputable) {
+            const percent = Math.round((e.loaded / e.total) * 100);
+            progressFill.style.width = percent + '%';
+            progressStatus.textContent = `Uploading... ${percent}%`;
+          }
+        });
+        xhr.addEventListener('load', () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            const data = JSON.parse(xhr.responseText);
+            progressStatus.textContent = 'Upload complete!';
+            progressFill.style.width = '100%';
+            setTimeout(() => {
+              progressEl.classList.add('hidden');
+              dropZone.classList.remove('hidden');
+              resultEl.classList.remove('hidden');
+              resultFilename.textContent = data.paper.original_filename;
+              resultSize.textContent = (data.paper.file_size / 1024 / 1024).toFixed(1) + ' MB';
+              fileInput.value = '';
+            }, 1000);
+          } else {
+            progressStatus.textContent = 'Upload failed: ' + xhr.responseText;
+            setTimeout(() => {
+              progressEl.classList.add('hidden');
+              dropZone.classList.remove('hidden');
+            }, 3000);
+          }
+        });
+        xhr.addEventListener('error', () => {
+          progressStatus.textContent = 'Upload failed. Please try again.';
+          setTimeout(() => {
+            progressEl.classList.add('hidden');
+            dropZone.classList.remove('hidden');
+          }, 3000);
+        });
+        xhr.open('POST', '/api/scanned-papers');
+        xhr.send(formData);
+      } catch (e) {
+        alert('Error: ' + e.message);
+        progressEl.classList.add('hidden');
+        dropZone.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('btn-go-review')?.addEventListener('click', () => {
+      document.querySelector('[data-scanner-tab="review"]').click();
+    });
+
+    document.getElementById('btn-upload-another')?.addEventListener('click', () => {
+      resultEl.classList.add('hidden');
+      dropZone.classList.remove('hidden');
+    });
+
+    // Process scan
+    document.querySelectorAll('[data-action="process-scan"]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Processing...';
+        
+        try {
+          const res = await fetch('/api/scanned-papers/' + id + '/process', { method: 'POST' });
+          const data = await res.json();
+          if (data.success) {
+            location.reload();
+          } else {
+            alert('Error: ' + data.error);
+          }
+        } catch (e) {
+          alert('Error: ' + e.message);
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa fa-magic"></i> Process';
+        }
+      });
+    });
+
+    // Convert to quiz
+    document.querySelectorAll('[data-action="convert-quiz"], [data-action="convert-to-quiz"]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Converting...';
+        
+        try {
+          const res = await fetch('/api/scanned-papers/' + id + '/convert-to-quiz', { method: 'POST' });
+          const data = await res.json();
+          if (data.success) {
+            alert('Quiz created successfully! Redirecting...');
+            window.location.href = '/api/quizzes/' + data.quiz.id;
+          } else {
+            alert('Error: ' + data.error);
+          }
+        } catch (e) {
+          alert('Error: ' + e.message);
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa fa-magic"></i> Convert to Quiz';
+        }
+      });
+    });
+
+    // Question actions
+    document.querySelectorAll('[data-action="edit-question"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        alert('Edit question: ' + btn.dataset.id);
+      });
+    });
+
+    document.querySelectorAll('[data-action="approve-question"]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        try {
+          const res = await fetch('/api/scanned-questions/' + id, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ is_reviewed: true })
+          });
+          if (res.ok) location.reload();
+          else alert('Failed to approve');
+        } catch (e) { alert('Error: ' + e.message); }
+      });
+    });
+
+    document.querySelectorAll('[data-action="delete-question"]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Delete this question?')) return;
+        const id = btn.dataset.id;
+        try {
+          const res = await fetch('/api/scanned-questions/' + id, { method: 'DELETE' });
+          if (res.ok) btn.closest('.scanned-question-card').remove();
+          else alert('Failed to delete');
+        } catch (e) { alert('Error: ' + e.message); }
+      });
+    });
+
+    // Modal handling
+    document.querySelectorAll('[data-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelector(btn.dataset.modal).classList.add('open');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+    document.querySelectorAll('.modal-close, .modal-backdrop').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+        document.body.style.overflow = '';
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,220 @@
+<%- include('../partials/head', { title: 'Materials | AI Tutor', user }) %>
+<body class="page-study page-materials">
+  <%- include('../partials/sidebar', { user, active: 'study' }) %>
+  <%- include('../partials/mobile-nav', { user, active: 'ai-tutor' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <a href="/study" class="breadcrumb-link">
+            <i class="fa fa-graduation-cap" aria-hidden="true"></i> AI Tutor
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <span>Materials</span>
+        </h1>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" data-modal="#modal-upload-material">
+          <i class="fa fa-upload" aria-hidden="true"></i> Upload Material
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <div class="page-header">
+        <h2><i class="fa fa-file-alt" aria-hidden="true"></i> All Materials</h2>
+        <p class="text-muted">Manage your uploaded lecture notes, documents, and study materials</p>
+      </div>
+
+      <div class="filters-bar">
+        <form class="filters-form" method="GET">
+          <div class="form-group">
+            <select name="course_id" aria-label="Filter by course">
+              <option value="">All Courses</option>
+              <% courses.forEach(c => { %>
+                <option value="<%= c.id %>" <%= materials[0]?.course_id == c.id ? 'selected' : '' %>>
+                  <%= c.code %> - <%= c.title %>
+                </option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="form-group">
+            <select name="status" aria-label="Filter by status">
+              <option value="">All Status</option>
+              <option value="uploading" <%= status === 'uploading' ? 'selected' : '' %>>Uploading</option>
+              <option value="processing" <%= status === 'processing' ? 'selected' : '' %>>Processing</option>
+              <option value="ready" <%= status === 'ready' ? 'selected' : '' %>>Ready</option>
+              <option value="failed" <%= status === 'failed' ? 'selected' : '' %>>Failed</option>
+              <option value="archived" <%= status === 'archived' ? 'selected' : '' %>>Archived</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-secondary">Filter</button>
+          <a href="/materials" class="btn btn-secondary">Clear</a>
+        </form>
+      </div>
+
+      <% if (materials.length === 0) { %>
+        <div class="empty-state">
+          <i class="fa fa-file-upload" aria-hidden="true"></i>
+          <h3>No materials yet</h3>
+          <p>Upload lecture notes, PDFs, slides, or documents to build your study library</p>
+          <button class="btn btn-primary" data-modal="#modal-upload-material">
+            <i class="fa fa-upload" aria-hidden="true"></i> Upload First Material
+          </button>
+        </div>
+      <% } else { %>
+        <div class="materials-grid">
+          <% materials.forEach(m => { %>
+            <article class="material-card" data-material-id="<%= m.id %>">
+              <div class="material-header">
+                <div class="material-icon">
+                  <% if (m.mime_type?.startsWith('application/pdf')) { %>
+                    <i class="fa fa-file-pdf" aria-hidden="true"></i>
+                  <% } else if (m.mime_type?.startsWith('application/vnd.openxmlformats-officedocument.wordprocessingml.document') || m.mime_type?.includes('word')) { %>
+                    <i class="fa fa-file-word" aria-hidden="true"></i>
+                  <% } else if (m.mime_type?.startsWith('application/vnd.openxmlformats-officedocument.presentationml.presentation') || m.mime_type?.includes('powerpoint')) { %>
+                    <i class="fa fa-file-powerpoint" aria-hidden="true"></i>
+                  <% } else if (m.mime_type?.startsWith('image/')) { %>
+                    <i class="fa fa-file-image" aria-hidden="true"></i>
+                  <% } else { %>
+                    <i class="fa fa-file" aria-hidden="true"></i>
+                  <% } %>
+                </div>
+                <div class="material-meta">
+                  <span class="status-badge <%= m.status %>"><%= m.status %></span>
+                  <span class="material-course"><%= m.course_code || m.course_title %></span>
+                </div>
+              </div>
+              <div class="material-info">
+                <h3><%= m.title %></h3>
+                <p class="material-filename"><%= m.original_filename %></p>
+                <p class="material-size"><%= (m.file_size / 1024 / 1024).toFixed(1) %> MB</p>
+                <% if (m.description) { %>
+                  <p class="material-desc"><%= m.description %></p>
+                <% } %>
+                <p class="material-date">Uploaded <%= new Date(m.uploaded_at).toLocaleDateString() %></p>
+              </div>
+              <div class="material-footer">
+                <div class="material-progress">
+                  <% if (m.status === 'processing') { %>
+                    <div class="progress-bar">
+                      <div class="progress-fill" style="width: <%= m.processing_progress || 0 %>%"></div>
+                    </div>
+                    <span class="progress-text">Processing... <%= m.processing_progress || 0 %>%</span>
+                  <% } else if (m.status === 'failed') { %>
+                    <span class="error-text">Failed: <%= m.processing_error || 'Unknown error' %></span>
+                    <button class="btn btn-sm btn-secondary" data-action="retry-processing" data-id="<%= m.id %>">
+                      <i class="fa fa-refresh" aria-hidden="true"></i> Retry
+                    </button>
+                  <% } %>
+                </div>
+                <div class="material-actions">
+                  <% if (m.status === 'ready') { %>
+                    <a href="/api/materials/<%= m.id %>/view" class="btn btn-sm btn-secondary" target="_blank">
+                      <i class="fa fa-eye" aria-hidden="true"></i> View
+                    </a>
+                  <% } %>
+                  <button class="btn btn-sm btn-secondary" data-action="download-material" data-id="<%= m.id %>">
+                    <i class="fa fa-download" aria-hidden="true"></i>
+                  </button>
+                  <button class="btn btn-sm btn-danger" data-action="delete-material" data-id="<%= m.id %>">
+                    <i class="fa fa-trash" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </div>
+            </article>
+          <% }) %>
+        </div>
+
+        <% if (hasMore) { %>
+          <div class="pagination">
+            <button class="btn btn-secondary" data-action="load-more" data-page="<%= nextPage %>">
+              <i class="fa fa-chevron-down" aria-hidden="true"></i> Load More
+            </button>
+          </div>
+        <% } %>
+      <% } %>
+    </div>
+  </main>
+
+  <!-- Upload Modal -->
+  <div class="modal" id="modal-upload-material" role="dialog" aria-labelledby="modal-upload-material-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-upload-material-title">Upload Material</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/api/materials/upload" method="POST" enctype="multipart/form-data" class="modal-body">
+        <div class="form-group">
+          <label for="material-course">Course *</label>
+          <select id="material-course" name="course_id" required>
+            <option value="">Select a course...</option>
+            <% courses.forEach(c => { %>
+              <option value="<%= c.id %>"><%= c.code %> - <%= c.title %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="material-file">File *</label>
+          <input type="file" id="material-file" name="file" required accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.jpg,.jpeg,.png">
+          <small class="form-hint">Max 25MB. Supported: PDF, DOC, DOCX, PPT, PPTX, TXT, Images</small>
+        </div>
+        <div class="form-group">
+          <label for="material-title">Title</label>
+          <input type="text" id="material-title" name="title" maxlength="255" placeholder="Optional: custom title">
+        </div>
+        <div class="form-group">
+          <label for="material-description">Description</label>
+          <textarea id="material-description" name="description" rows="3" placeholder="Brief description of this material"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Upload & Process</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Modal handling
+    document.querySelectorAll('[data-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelector(btn.dataset.modal).classList.add('open');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+    document.querySelectorAll('.modal-close, .modal-backdrop').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+        document.body.style.overflow = '';
+      });
+    });
+
+    // Material actions
+    document.querySelectorAll('[data-action="delete-material"]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Delete this material? This cannot be undone.')) return;
+        const id = btn.dataset.id;
+        try {
+          const res = await fetch('/api/materials/' + id, { method: 'DELETE' });
+          if (res.ok) btn.closest('.material-card').remove();
+          else alert('Failed to delete');
+        } catch (e) { alert('Error: ' + e.message); }
+      });
+    });
+
+    document.querySelectorAll('[data-action="retry-processing"]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        try {
+          const res = await fetch('/api/materials/' + id + '/retry', { method: 'POST' });
+          if (res.ok) location.reload();
+          else alert('Failed to retry');
+        } catch (e) { alert('Error: ' + e.message); }
+      });
+    });
+  </script>
+</body>
+</html>

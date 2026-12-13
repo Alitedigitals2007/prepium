@@ -1,0 +1,167 @@
+<%- include('../partials/head', { title: 'Roles & Permissions', user }) %>
+<body class="page-admin page-roles">
+  <%- include('../partials/sidebar', { user, active: 'roles' }) %>
+  <%- include('../partials/mobile-nav', { user, active: 'admin' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <i class="fa fa-user-shield" aria-hidden="true"></i> Roles &amp; Permissions
+        </h1>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" data-modal="#modal-create-role">
+          <i class="fa fa-plus" aria-hidden="true"></i> Create Role
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <div class="roles-grid">
+        <% roles.forEach(role => { %>
+          <article class="role-card <%= role.is_system ? 'system-role' : '' %>">
+            <div class="role-header">
+              <div class="role-icon">
+                <i class="fa fa-user-tag" aria-hidden="true"></i>
+              </div>
+              <div class="role-info">
+                <h3><%= role.display_name %>
+                  <% if (role.is_system) { %>
+                    <span class="badge badge-info">System</span>
+                  <% } %>
+                </h3>
+                <p><%= role.description || 'No description' %></p>
+              </div>
+            </div>
+            
+            <div class="role-permissions">
+              <h4>Permissions (<%= role.permissions.length %>)</h4>
+              <div class="permission-chips">
+                <% if (role.permissions.length === 0) { %>
+                  <span class="text-muted">No permissions assigned</span>
+                <% } else { %>
+                  <% role.permissions.forEach(p => { %>
+                    <span class="permission-chip" data-category="<%= p.category %>">
+                      <%= p.name %>
+                    </span>
+                  <% }) %>
+                <% } %>
+              </div>
+            </div>
+            
+            <div class="role-actions">
+              <% if (!role.is_system) { %>
+                <button class="btn btn-secondary btn-sm" data-modal="#modal-edit-role-permissions" data-role='<%= JSON.stringify(role) %>'>
+                  <i class="fa fa-edit" aria-hidden="true"></i> Edit Permissions
+                </button>
+              <% } else { %>
+                <span class="text-muted">System role — permissions managed by platform</span>
+              <% } %>
+            </div>
+          </article>
+        <% }) %>
+      </div>
+    </div>
+  </main>
+
+  <!-- Create Role Modal -->
+  <div class="modal" id="modal-create-role" role="dialog" aria-labelledby="modal-create-role-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h2 id="modal-create-role-title">Create Custom Role</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/admin/roles/create" method="POST" class="modal-body">
+        <div class="form-group">
+          <label for="role-name">Role Name (key) *</label>
+          <input type="text" id="role-name" name="name" required maxlength="50" pattern="[a-z_]+"
+                 placeholder="e.g., custom_admin" aria-describedby="name-hint">
+          <small id="name-hint" class="form-hint">Lowercase letters and underscores only. Used internally.</small>
+        </div>
+        <div class="form-group">
+          <label for="role-display">Display Name *</label>
+          <input type="text" id="role-display" name="display_name" required maxlength="100" placeholder="e.g., Custom Administrator">
+        </div>
+        <div class="form-group">
+          <label for="role-desc">Description</label>
+          <textarea id="role-desc" name="description" rows="3" placeholder="What can this role do?"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Role</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Role Permissions Modal -->
+  <div class="modal" id="modal-edit-role-permissions" role="dialog" aria-labelledby="modal-edit-role-perms-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog modal-xl">
+      <div class="modal-header">
+        <h2 id="modal-edit-role-perms-title">Edit Permissions for <span id="modal-role-display"></span></h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/admin/roles/permissions" method="POST" class="modal-body" id="form-role-permissions">
+        <input type="hidden" name="role_id" id="modal-role-id">
+        
+        <div class="permissions-grid">
+          <% const categories = [...new Set(permissions.map(p => p.category))]; %>
+          <% categories.forEach(cat => { %>
+            <section class="permission-category">
+              <h3><%= cat.charAt(0).toUpperCase() + cat.slice(1) %></h3>
+              <div class="permission-list">
+                <% permissions.filter(p => p.category === cat).forEach(p => { %>
+                  <label class="permission-item">
+                    <input type="checkbox" name="permission_ids" value="<%= p.id %>">
+                    <span class="permission-info">
+                      <strong><%= p.name %></strong>
+                      <small><%= p.key %></small>
+                    </span>
+                  </label>
+                <% }) %>
+              </div>
+            </section>
+          <% }) %>
+        </div>
+        
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Permissions</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('click', e => {
+      const editBtn = e.target.closest('[data-modal="#modal-edit-role-permissions"]');
+      if (editBtn) {
+        const role = JSON.parse(editBtn.dataset.role);
+        document.getElementById('modal-role-id').value = role.id;
+        document.getElementById('modal-role-display').textContent = role.display_name;
+        
+        const permIds = new Set(role.permissions.map(p => p.id));
+        document.querySelectorAll('#form-role-permissions input[name="permission_ids"]').forEach(cb => {
+          cb.checked = permIds.has(parseInt(cb.value));
+        });
+      }
+    });
+
+    document.querySelectorAll('[data-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelector(btn.dataset.modal).classList.add('open');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+    document.querySelectorAll('.modal-close, .modal-backdrop').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+        document.body.style.overflow = '';
+      });
+    });
+  </script>
+</body>
+</html>

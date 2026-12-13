@@ -1,0 +1,206 @@
+<%- include('../partials/head', { title: university.name + ' — Faculties', user }) %>
+<body class="page-admin page-faculties">
+  <%- include('../partials/sidebar', { user, active: 'universities' }) %>
+  <%- include('../partials/mobile-nav', { user, active: 'admin' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <a href="/admin/universities" class="breadcrumb-link">
+            <i class="fa fa-university" aria-hidden="true"></i> Universities
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <a href="/admin/universities/<%= university.id %>/faculties" class="breadcrumb-link">
+            <%= university.name %>
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <span>Faculties</span>
+        </h1>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" data-modal="#modal-add-faculty">
+          <i class="fa fa-plus" aria-hidden="true"></i> Add Faculty
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <% if (faculties.length === 0) { %>
+        <div class="empty-state">
+          <i class="fa fa-building" aria-hidden="true"></i>
+          <h3>No faculties yet</h3>
+          <p>Add the first faculty for <%= university.name %></p>
+          <button class="btn btn-primary" data-modal="#modal-add-faculty">Add Faculty</button>
+        </div>
+      <% } else { %>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Code</th>
+                <th>Slug</th>
+                <th>Order</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% faculties.forEach(f => { %>
+              <tr>
+                <td><strong><%= f.name %></strong></td>
+                <td><%= f.code || '—' %></td>
+                <td><code><%= f.slug %></code></td>
+                <td><%= f.sort_order %></td>
+                <td>
+                  <span class="status-badge <%= f.is_active ? 'active' : 'inactive' %>">
+                    <%= f.is_active ? 'Active' : 'Inactive' %>
+                  </span>
+                </td>
+                <td class="actions-cell">
+                  <button class="btn-icon" data-modal="#modal-edit-faculty" 
+                          data-faculty='<%= JSON.stringify(f) %>'
+                          aria-label="Edit <%= f.name %>">
+                    <i class="fa fa-edit" aria-hidden="true"></i>
+                  </button>
+                  <form action="/admin/faculties/delete/<%= f.id %>" method="POST" style="display:inline"
+                        onsubmit="return confirm('Delete this faculty and all its departments?')">
+                    <input type="hidden" name="university_id" value="<%= university.id %>">
+                    <button type="submit" class="btn-icon danger" aria-label="Delete <%= f.name %>">
+                      <i class="fa fa-trash" aria-hidden="true"></i>
+                    </button>
+                  </form>
+                </td>
+              </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </main>
+
+  <!-- Add Faculty Modal -->
+  <div class="modal" id="modal-add-faculty" role="dialog" aria-labelledby="modal-add-faculty-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-add-faculty-title">Add Faculty</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/admin/faculties/add" method="POST" class="modal-body">
+        <input type="hidden" name="university_id" value="<%= university.id %>">
+        <div class="form-group">
+          <label for="faculty-name">Name *</label>
+          <input type="text" id="faculty-name" name="name" required maxlength="200" placeholder="e.g., Faculty of Science">
+        </div>
+        <div class="form-group">
+          <label for="faculty-slug">Slug *</label>
+          <input type="text" id="faculty-slug" name="slug" required maxlength="80" placeholder="e.g., science" pattern="[a-z0-9-]+">
+          <small class="form-hint">Lowercase, letters, numbers, hyphens only</small>
+        </div>
+        <div class="form-group">
+          <label for="faculty-code">Code</label>
+          <input type="text" id="faculty-code" name="code" maxlength="20" placeholder="e.g., FSC">
+        </div>
+        <div class="form-group">
+          <label for="faculty-description">Description</label>
+          <textarea id="faculty-description" name="description" rows="3" placeholder="Optional description"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="faculty-sort">Sort Order</label>
+            <input type="number" id="faculty-sort" name="sort_order" value="0" min="0">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Faculty</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Faculty Modal -->
+  <div class="modal" id="modal-edit-faculty" role="dialog" aria-labelledby="modal-edit-faculty-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-edit-faculty-title">Edit Faculty</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/admin/faculties/edit/" method="POST" class="modal-body" id="form-edit-faculty">
+        <input type="hidden" name="id" id="edit-faculty-id">
+        <input type="hidden" name="university_id" id="edit-faculty-uni-id">
+        <div class="form-group">
+          <label for="edit-faculty-name">Name *</label>
+          <input type="text" id="edit-faculty-name" name="name" required maxlength="200">
+        </div>
+        <div class="form-group">
+          <label for="edit-faculty-slug">Slug *</label>
+          <input type="text" id="edit-faculty-slug" name="slug" required maxlength="80" pattern="[a-z0-9-]+">
+        </div>
+        <div class="form-group">
+          <label for="edit-faculty-code">Code</label>
+          <input type="text" id="edit-faculty-code" name="code" maxlength="20">
+        </div>
+        <div class="form-group">
+          <label for="edit-faculty-description">Description</label>
+          <textarea id="edit-faculty-description" name="description" rows="3"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-faculty-sort">Sort Order</label>
+            <input type="number" id="edit-faculty-sort" name="sort_order" min="0">
+          </div>
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="is_active" id="edit-faculty-active" value="true">
+              <span class="checkmark"></span>
+              Active
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Faculty modal handling
+    document.addEventListener('click', e => {
+      const editBtn = e.target.closest('[data-modal="#modal-edit-faculty"]');
+      if (editBtn) {
+        const faculty = JSON.parse(editBtn.dataset.faculty);
+        document.getElementById('edit-faculty-id').value = faculty.id;
+        document.getElementById('edit-faculty-uni-id').value = faculty.university_id;
+        document.getElementById('edit-faculty-name').value = faculty.name;
+        document.getElementById('edit-faculty-slug').value = faculty.slug;
+        document.getElementById('edit-faculty-code').value = faculty.code || '';
+        document.getElementById('edit-faculty-description').value = faculty.description || '';
+        document.getElementById('edit-faculty-sort').value = faculty.sort_order || 0;
+        document.getElementById('edit-faculty-active').checked = faculty.is_active;
+        document.getElementById('form-edit-faculty').action = '/admin/faculties/edit/' + faculty.id;
+      }
+    });
+
+    // Modal open/close
+    document.querySelectorAll('[data-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelector(btn.dataset.modal).classList.add('open');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+    document.querySelectorAll('.modal-close, .modal-backdrop').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+        document.body.style.overflow = '';
+      });
+    });
+  </script>
+</body>
+</html>

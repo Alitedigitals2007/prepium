@@ -1,98 +1,295 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <%- include('partials/head') %>
-    <style>
-        .lib-wrap { max-width: 900px; margin: 0 auto; padding: 24px 16px 60px; }
-        .lib-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
-        .lib-logo { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--text-primary); text-decoration: none; font-size: 1.05rem; }
-        .lib-logo span { width: 34px; height: 34px; border-radius: 10px; background: var(--brand-gradient); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; }
-        .lib-hero { text-align: center; padding: 18px 0 26px; }
-        .lib-hero h1 { font-size: clamp(1.5rem, 5vw, 2.1rem); font-weight: 800; color: var(--text-primary); margin: 0 0 8px; letter-spacing: -0.02em; }
-        .lib-hero p { font-size: 0.92rem; color: var(--text-secondary); max-width: 520px; margin: 0 auto; line-height: 1.6; }
-        .lib-search { display: flex; gap: 8px; max-width: 520px; margin: 22px auto 0; }
-        .lib-search input {
-            flex: 1; padding: 13px 16px; border-radius: 14px;
-            border: 1px solid var(--border); background: var(--surface-solid);
-            color: var(--text-primary); font-family: var(--font); font-size: 0.9rem; min-width: 0;
-        }
-        .lib-search button { padding: 13px 20px; border-radius: 14px; border: none; background: var(--brand-gradient); color: #fff; font-weight: 800; font-size: 0.85rem; cursor: pointer; }
-        .lib-section-title { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin: 30px 0 12px; }
-        .uni-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
-        .uni-card {
-            display: flex; align-items: center; gap: 12px; padding: 14px;
-            border-radius: 16px; background: var(--surface); border: 1px solid var(--border);
-            text-decoration: none; color: inherit; transition: var(--transition);
-        }
-        .uni-card:hover { border-color: var(--brand); box-shadow: var(--shadow-md); }
-        .uni-card .uc-badge { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 12px; background: var(--brand-soft); color: var(--brand); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.85rem; }
-        .uni-card .uc-body { min-width: 0; }
-        .uni-card .uc-name { font-size: 0.8rem; font-weight: 700; line-height: 1.3; }
-        .uni-card .uc-meta { font-size: 0.66rem; color: var(--text-muted); font-weight: 600; margin-top: 2px; }
-        .result-row {
-            display: flex; align-items: center; gap: 12px; padding: 13px 14px;
-            border-radius: 14px; background: var(--surface); border: 1px solid var(--border);
-            margin-bottom: 8px; text-decoration: none; color: inherit;
-        }
-        .result-row .rr-code { font-size: 0.72rem; font-weight: 800; color: var(--brand); background: var(--brand-soft); padding: 4px 9px; border-radius: 8px; flex-shrink: 0; }
-        .result-row .rr-body { flex: 1; min-width: 0; }
-        .result-row .rr-title { font-size: 0.84rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .result-row .rr-meta { font-size: 0.66rem; color: var(--text-muted); font-weight: 600; }
-        .lib-foot { text-align: center; margin-top: 40px; font-size: 0.75rem; color: var(--text-muted); }
-        .lib-foot a { color: var(--brand); font-weight: 700; text-decoration: none; }
-    </style>
-</head>
-<body>
-    <div class="lib-wrap">
-        <div class="lib-top">
-            <a href="/" class="lib-logo"><span>P</span> Prepium</a>
-            <div style="display:flex;gap:8px;">
-                <% if (user) { %><a href="/dashboard" class="btn btn-outline btn-sm" style="text-decoration:none;">Dashboard</a><% } else { %><a href="/login" class="btn btn-outline btn-sm" style="text-decoration:none;">Sign in</a><% } %>
-            </div>
+<%- include('../partials/head', { title: 'Personal Library | AI Tutor', user }) %>
+<body class="page-study page-library">
+  <%- include('../partials/sidebar', { user, active: 'study' }) %>
+  <%- include('../partials/mobile-nav', { user, active: 'ai-tutor' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <a href="/study" class="breadcrumb-link">
+            <i class="fa fa-graduation-cap" aria-hidden="true"></i> AI Tutor
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <span>Personal Library</span>
+        </h1>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" data-modal="#modal-add-library-item">
+          <i class="fa fa-plus" aria-hidden="true"></i> Add Item
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <div class="page-header">
+        <h2><i class="fa fa-book" aria-hidden="true"></i> Personal Academic Library</h2>
+        <p class="text-muted">Your saved lessons, materials, flashcards, and study resources</p>
+      </div>
+
+      <div class="filters-bar">
+        <form class="filters-form" method="GET">
+          <div class="form-group">
+            <select name="type" aria-label="Filter by type" onchange="this.form.submit()">
+              <option value="">All Types</option>
+              <option value="material" <%= itemType === 'material' ? 'selected' : '' %>>Materials</option>
+              <option value="lesson" <%= itemType === 'lesson' ? 'selected' : '' %>>Lessons</option>
+              <option value="flashcard" <%= itemType === 'flashcard' ? 'selected' : '' %>>Flashcards</option>
+              <option value="quiz_attempt" <%= itemType === 'quiz_attempt' ? 'selected' : '' %>>Quiz Attempts</option>
+              <option value="note" <%= itemType === 'note' ? 'selected' : '' %>>Notes</option>
+              <option value="diagram" <%= itemType === 'diagram' ? 'selected' : '' %>>Diagrams</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <input type="search" name="q" placeholder="Search library..." value="<%= searchQuery || '' %>">
+          </div>
+          <button type="submit" class="btn btn-secondary">Search</button>
+        </form>
+      </div>
+
+      <% if (items.length === 0) { %>
+        <div class="empty-state">
+          <i class="fa fa-book" aria-hidden="true"></i>
+          <h3>Your library is empty</h3>
+          <p>Save lessons, materials, flashcards, and quiz attempts to build your personal knowledge base</p>
+          <button class="btn btn-primary" data-modal="#modal-add-library-item">
+            <i class="fa fa-plus" aria-hidden="true"></i> Add First Item
+          </button>
         </div>
-
-        <div class="lib-hero">
-            <h1>Course Library</h1>
-            <p>Browse courses by university, faculty and department — with lecture notes, past questions and solutions shared by students.</p>
-            <form class="lib-search" method="get" action="/library" role="search">
-                <input type="search" name="q" value="<%= q %>" placeholder="Search course code or title, e.g. CHM 101" aria-label="Search courses">
-                <button type="submit"><i class="fas fa-search"></i> Search</button>
-            </form>
-        </div>
-
-        <% if (q) { %>
-            <div class="lib-section-title">Results for "<%= q %>"</div>
-            <% if (results.length) { %>
-                <% results.forEach(function(c) { %>
-                <a href="/library/course/<%= c.id %>" class="result-row">
-                    <span class="rr-code"><%= c.code || '—' %></span>
-                    <div class="rr-body">
-                        <div class="rr-title"><%= c.title %></div>
-                        <div class="rr-meta"><%= c.department %> · <%= c.university %> · <%= c.resource_count %> resource<%= c.resource_count == 1 ? '' : 's' %></div>
-                    </div>
-                </a>
-                <% }); %>
-            <% } else { %>
-                <div class="notice-strip"><i class="fas fa-circle-info"></i><span>No courses matched "<%= q %>". Try a different code or title.</span></div>
-            <% } %>
-        <% } %>
-
-        <div class="lib-section-title">Browse by university</div>
-        <div class="uni-grid">
-            <% universities.forEach(function(u) { %>
-            <a href="/library/<%= u.slug %>" class="uni-card">
-                <div class="uc-badge"><%= u.name.charAt(0) %></div>
-                <div class="uc-body">
-                    <div class="uc-name"><%= u.name %></div>
-                    <div class="uc-meta"><%= u.course_count %> course<%= u.course_count == 1 ? '' : 's' %> listed</div>
+      <% } else { %>
+        <div class="library-grid">
+          <% items.forEach(item => { %>
+            <article class="library-card" data-item-id="<%= item.id %>">
+              <div class="library-card-header">
+                <div class="item-type-icon">
+                  <% switch(item.item_type) { %>
+                    <% case 'material': %>
+                      <i class="fa fa-file-alt" aria-hidden="true"></i>
+                      <% break; %>
+                    <% case 'lesson': %>
+                      <i class="fa fa-graduation-cap" aria-hidden="true"></i>
+                      <% break; %>
+                    <% case 'flashcard': %>
+                      <i class="fa fa-clone" aria-hidden="true"></i>
+                      <% break; %>
+                    <% case 'quiz_attempt': %>
+                      <i class="fa fa-question-circle" aria-hidden="true"></i>
+                      <% break; %>
+                    <% case 'note': %>
+                      <i class="fa fa-sticky-note" aria-hidden="true"></i>
+                      <% break; %>
+                    <% case 'diagram': %>
+                      <i class="fa fa-project-diagram" aria-hidden="true"></i>
+                      <% break; %>
+                    <% default: %>
+                      <i class="fa fa-bookmark" aria-hidden="true"></i>
+                  <% } %>
                 </div>
-            </a>
-            <% }); %>
+                <div class="item-meta">
+                  <span class="item-type-badge <%= item.item_type %>"><%= item.item_type %></span>
+                  <% if (item.is_favorite) { %>
+                    <span class="favorite-badge"><i class="fa fa-heart" aria-hidden="true"></i></span>
+                  <% } %>
+                </div>
+              </div>
+
+              <div class="library-card-content">
+                <h3><%= item.title || 'Untitled' %></h3>
+                <% if (item.description) { %>
+                  <p class="item-description"><%= item.description %></p>
+                <% } %>
+                <div class="item-tags">
+                  <% if (item.tags && item.tags.length > 0) { %>
+                    <% item.tags.forEach(tag => { %>
+                      <span class="tag"><%= tag %></span>
+                    <% }) %>
+                  <% } %>
+                </div>
+                <p class="item-date">Saved <%= new Date(item.created_at).toLocaleDateString() %></p>
+              </div>
+
+              <div class="library-card-footer">
+                <div class="item-source">
+                  <% if (item.item_type === 'material') { %>
+                    <a href="/api/materials/<%= item.source_id %>/view" target="_blank" class="btn btn-sm btn-secondary">
+                      <i class="fa fa-eye" aria-hidden="true"></i> View
+                    </a>
+                  <% } else if (item.item_type === 'lesson') { %>
+                    <a href="/api/lessons/topic/<%= item.source_id %>" target="_blank" class="btn btn-sm btn-secondary">
+                      <i class="fa fa-eye" aria-hidden="true"></i> View
+                    </a>
+                  <% } else if (item.item_type === 'flashcard') { %>
+                    <a href="/api/flashcards/<%= item.source_id %>" target="_blank" class="btn btn-sm btn-secondary">
+                      <i class="fa fa-eye" aria-hidden="true"></i> View
+                    </a>
+                  <% } else if (item.item_type === 'quiz_attempt') { %>
+                    <a href="/api/quiz-attempts/<%= item.source_id %>" target="_blank" class="btn btn-sm btn-secondary">
+                      <i class="fa fa-eye" aria-hidden="true"></i> View
+                    </a>
+                  <% } %>
+                </div>
+                <div class="item-actions">
+                  <button class="btn-icon <%= item.is_favorite ? 'favorited' : '' %>" data-action="toggle-favorite" data-id="<%= item.id %>" aria-label="<%= item.is_favorite ? 'Remove from favorites' : 'Add to favorites' %>">
+                    <i class="fa <%= item.is_favorite ? 'fa-heart' : 'fa-heart-o' %>" aria-hidden="true"></i>
+                  </button>
+                  <button class="btn-icon danger" data-action="remove-from-library" data-id="<%= item.id %>" aria-label="Remove from library">
+                    <i class="fa fa-trash" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </div>
+            </article>
+          <% }) %>
         </div>
 
-        <div class="lib-foot">
-            Are you a student? <a href="/signup">Create an account</a> to contribute notes and past questions to your school's library.
-        </div>
+        <% if (hasMore) { %>
+          <div class="pagination">
+            <button class="btn btn-secondary" data-action="load-more" data-page="<%= nextPage %>">
+              <i class="fa fa-chevron-down" aria-hidden="true"></i> Load More
+            </button>
+          </div>
+        <% } %>
+      <% } %>
     </div>
+  </main>
+
+  <!-- Add to Library Modal -->
+  <div class="modal" id="modal-add-library-item" role="dialog" aria-labelledby="modal-add-library-item-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-add-library-item-title">Add to Library</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/api/library" method="POST" class="modal-body">
+        <div class="form-group">
+          <label for="lib-item-type">Type *</label>
+          <select id="lib-item-type" name="item_type" required onchange="updateSourceField(this.value)">
+            <option value="">Select type...</option>
+            <option value="material">Material</option>
+            <option value="lesson">Lesson</option>
+            <option value="flashcard">Flashcard</option>
+            <option value="quiz_attempt">Quiz Attempt</option>
+            <option value="note">Personal Note</option>
+            <option value="diagram">Diagram</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="lib-source-field">
+          <label for="lib-source-id">Source *</label>
+          <select id="lib-source-id" name="source_id" required disabled>
+            <option value="">Select item type first</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="lib-title">Title</label>
+          <input type="text" id="lib-title" name="title" maxlength="255" placeholder="Optional: custom title">
+        </div>
+
+        <div class="form-group">
+          <label for="lib-description">Description</label>
+          <textarea id="lib-description" name="description" rows="3" placeholder="Why are you saving this?"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="lib-tags">Tags (comma-separated)</label>
+          <input type="text" id="lib-tags" name="tags" placeholder="e.g., exam-prep, formulas, difficult">
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save to Library</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Source field update based on type
+    function updateSourceField(type) {
+      const select = document.getElementById('lib-source-id');
+      select.disabled = !type;
+      select.innerHTML = '<option value="">Loading...</option>';
+      
+      if (!type) return;
+      
+      let endpoint = '';
+      switch(type) {
+        case 'material': endpoint = '/api/materials'; break;
+        case 'lesson': endpoint = '/api/lessons'; break;
+        case 'flashcard': endpoint = '/api/flashcards'; break;
+        case 'quiz_attempt': endpoint = '/api/quiz-attempts'; break;
+        case 'note': endpoint = '/api/notes'; break;
+        case 'diagram': endpoint = '/api/diagrams'; break;
+        default: endpoint = '';
+      }
+      
+      if (endpoint) {
+        fetch(endpoint)
+          .then(res => res.json())
+          .then(data => {
+            const items = data.materials || data.lessons || data.flashcards || data.attempts || data.notes || data.diagrams || [];
+            select.innerHTML = '<option value="">Select source...</option>';
+            items.forEach(item => {
+              const label = item.title || item.name || item.front || 'Item ' + item.id;
+              select.innerHTML += '<option value="' + item.id + '">' + label + '</option>';
+            });
+            select.disabled = false;
+          })
+          .catch(() => {
+            select.innerHTML = '<option value="">Error loading sources</option>';
+            select.disabled = false;
+          });
+      }
+    }
+
+    // Modal handling
+    document.querySelectorAll('[data-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelector(btn.dataset.modal).classList.add('open');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+    document.querySelectorAll('.modal-close, .modal-backdrop').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+        document.body.style.overflow = '';
+      });
+    });
+
+    // Favorite toggle
+    document.querySelectorAll('[data-action="toggle-favorite"]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        const favorited = btn.classList.contains('favorited');
+        try {
+          const res = await fetch('/api/library/' + id + '/favorite', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ is_favorite: !favorited })
+          });
+          if (res.ok) {
+            btn.classList.toggle('favorited');
+            btn.querySelector('i').className = favorited ? 'fa fa-heart-o' : 'fa fa-heart';
+          } else {
+            alert('Failed to update favorite');
+          }
+        } catch (e) { alert('Error: ' + e.message); }
+      });
+    });
+
+    // Remove from library
+    document.querySelectorAll('[data-action="remove-from-library"]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Remove this item from your library?')) return;
+        const id = btn.dataset.id;
+        try {
+          const res = await fetch('/api/library/' + id, { method: 'DELETE' });
+          if (res.ok) btn.closest('.library-card').remove();
+          else alert('Failed to remove');
+        } catch (e) { alert('Error: ' + e.message); }
+      });
+    });
+  </script>
 </body>
 </html>

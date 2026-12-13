@@ -585,6 +585,115 @@ app.use((req, res, next) => {
     next();
 });
 
+// Swagger/OpenAPI Documentation
+const swaggerJsdoc = require('swagger-jsdoc');
+const swaggerUi = require('swagger-ui-express');
+
+const swaggerOptions = {
+    definition: {
+        openapi: '3.0.3',
+        info: {
+            title: 'Prepium API',
+            version: '1.0.0',
+            description: 'Prepium - AI-powered student academic and social ecosystem API',
+            contact: {
+                name: 'Prepium Team',
+                email: 'support@prepium.com'
+            },
+            license: {
+                name: 'ISC',
+                url: 'https://opensource.org/licenses/ISC'
+            }
+        },
+        servers: [
+            {
+                url: 'https://theprepium.vercel.app',
+                description: 'Production server'
+            },
+            {
+                url: 'http://localhost:3000',
+                description: 'Development server'
+            }
+        ],
+        components: {
+            securitySchemes: {
+                sessionAuth: {
+                    type: 'apiKey',
+                    in: 'cookie',
+                    name: 'connect.sid',
+                    description: 'Session cookie authentication'
+                }
+            },
+            schemas: {
+                Error: {
+                    type: 'object',
+                    properties: {
+                        success: { type: 'boolean', example: false },
+                        error: { type: 'string' },
+                        message: { type: 'string' }
+                    }
+                },
+                Success: {
+                    type: 'object',
+                    properties: {
+                        success: { type: 'boolean', example: true }
+                    }
+                }
+            }
+        },
+        security: [
+            { sessionAuth: [] }
+        ],
+        tags: [
+            { name: 'Authentication', description: 'User authentication and registration' },
+            { name: 'Courses', description: 'Course management' },
+            { name: 'Materials', description: 'Study materials upload and processing' },
+            { name: 'Topics', description: 'Topic and subtopic management' },
+            { name: 'Lessons', description: 'AI-generated lessons' },
+            { name: 'Questions', description: 'Question banks and questions' },
+            { name: 'Quizzes', description: 'Quiz and CBT management' },
+            { name: 'Flashcards', description: 'Flashcard decks and spaced repetition' },
+            { name: 'Academic', description: 'Academic intelligence and study plans' },
+            { name: 'Exam Preparation', description: 'Exam preparation plans and revision' },
+            { name: 'Feed', description: 'Social feed posts and interactions' },
+            { name: 'Forums', description: 'Forum discussions' },
+            { name: 'Messages', description: 'Direct and group messaging' },
+            { name: 'Calls', description: 'Voice and video calls' },
+            { name: 'Notifications', description: 'Notifications and preferences' },
+            { name: 'Scanner', description: 'Question paper scanning' },
+            { name: 'Library', description: 'Personal academic library' },
+            { name: 'Settings', description: 'User settings and preferences' },
+            { name: 'Admin', description: 'Administrative endpoints' },
+            { name: 'XP & Rewards', description: 'XP missions, leaderboards, and rewards' },
+            { name: 'Admin - Universities', description: 'University management' },
+            { name: 'Admin - Roles', description: 'Roles and permissions management' },
+            { name: 'Admin - Users', description: 'User role assignments' }
+        ]
+    },
+    apis: ['./src/routes/*.js', './app.js']
+};
+
+const swaggerSpec = require('swagger-jsdoc')(swaggerOptions);
+
+// Serve Swagger UI
+app.use('/docs', require('swagger-ui-express').serve, require('swagger-ui-express').setup(null, {
+    customCss: '.swagger-ui .topbar { display: none }',
+    customSiteTitle: 'Prepium API Documentation',
+    swaggerOptions: {
+        persistAuthorization: true,
+        displayRequestDuration: true,
+        filter: true,
+        showExtensions: true,
+        showCommonExtensions: true
+    }
+}));
+
+// Serve OpenAPI JSON spec
+app.get('/docs/openapi.json', (req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    res.send(swaggerSpec);
+});
+
 // Middleware to check if user is logged in
 const isAuth = (req, res, next) => {
     if (req.session.user) return next();
@@ -650,6 +759,11 @@ app.use(function seoDefaults(req, res, next) {
     robots: 'index,follow'
   };
   next();
+});
+
+// ======================== Health Check ========================
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString(), version: '1.0.0' });
 });
 
 // ======================== robots.txt ========================
@@ -9561,6 +9675,9 @@ if (require.main === module) {
         console.log(`Server running on port ${PORT}`);
     });
 }
+
+// Mount Phase 3 & 4 API routes
+app.use("/api", require("./src/routes/phase34"));
 
 module.exports = app;
 // Exposed for regression tests (tests/run.js) — the insights engine must stay

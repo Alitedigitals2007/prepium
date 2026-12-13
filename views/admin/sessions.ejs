@@ -1,0 +1,218 @@
+<%- include('../partials/head', { title: university.name + ' — Academic Sessions', user }) %>
+<body class="page-admin page-sessions">
+  <%- include('../partials/sidebar', { user, active: 'universities' }) %>
+  <%- include('../partials/mobile-nav', { user, active: 'admin' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <a href="/admin/universities" class="breadcrumb-link">
+            <i class="fa fa-university" aria-hidden="true"></i> Universities
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <span><%= university.name %></span>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <span>Academic Sessions</span>
+        </h1>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" data-modal="#modal-add-session">
+          <i class="fa fa-plus" aria-hidden="true"></i> Add Session
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <% if (sessions.length === 0) { %>
+        <div class="empty-state">
+          <i class="fa fa-calendar-alt" aria-hidden="true"></i>
+          <h3>No academic sessions yet</h3>
+          <p>Add the first session for <%= university.name %></p>
+          <button class="btn btn-primary" data-modal="#modal-add-session">Add Session</button>
+        </div>
+      <% } else { %>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Slug</th>
+                <th>Start Date</th>
+                <th>End Date</th>
+                <th>Current</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% sessions.forEach(s => { %>
+              <tr>
+                <td><strong><%= s.name %></strong></td>
+                <td><code><%= s.slug %></code></td>
+                <td><%= s.start_date ? new Date(s.start_date).toLocaleDateString() : '—' %></td>
+                <td><%= s.end_date ? new Date(s.end_date).toLocaleDateString() : '—' %></td>
+                <td>
+                  <% if (s.is_current) { %>
+                    <span class="badge badge-primary">Current</span>
+                  <% } else { %>
+                    <span class="text-muted">—</span>
+                  <% } %>
+                </td>
+                <td>
+                  <span class="status-badge <%= s.is_active ? 'active' : 'inactive' %>">
+                    <%= s.is_active ? 'Active' : 'Inactive' %>
+                  </span>
+                </td>
+                <td class="actions-cell">
+                  <button class="btn-icon" data-modal="#modal-edit-session" 
+                          data-session='<%= JSON.stringify(s) %>'
+                          aria-label="Edit <%= s.name %>">
+                    <i class="fa fa-edit" aria-hidden="true"></i>
+                  </button>
+                  <form action="/admin/sessions/delete/<%= s.id %>" method="POST" style="display:inline"
+                        onsubmit="return confirm('Delete this session and all its semesters?')">
+                    <input type="hidden" name="university_id" value="<%= university.id %>">
+                    <button type="submit" class="btn-icon danger" aria-label="Delete <%= s.name %>">
+                      <i class="fa fa-trash" aria-hidden="true"></i>
+                    </button>
+                  </form>
+                </td>
+              </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </main>
+
+  <!-- Add Session Modal -->
+  <div class="modal" id="modal-add-session" role="dialog" aria-labelledby="modal-add-session-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-add-session-title">Add Academic Session</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/admin/sessions/add" method="POST" class="modal-body">
+        <input type="hidden" name="university_id" value="<%= university.id %>">
+        <div class="form-group">
+          <label for="session-name">Name *</label>
+          <input type="text" id="session-name" name="name" required maxlength="50" placeholder="e.g., 2024/2025">
+        </div>
+        <div class="form-group">
+          <label for="session-slug">Slug *</label>
+          <input type="text" id="session-slug" name="slug" required maxlength="30" placeholder="e.g., 2024-2025" pattern="[a-z0-9-]+">
+          <small class="form-hint">Lowercase, letters, numbers, hyphens only</small>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="session-start">Start Date</label>
+            <input type="date" id="session-start" name="start_date">
+          </div>
+          <div class="form-group">
+            <label for="session-end">End Date</label>
+            <input type="date" id="session-end" name="end_date">
+          </div>
+        </div>
+        <div class="form-group checkbox-group">
+          <label class="checkbox-label">
+            <input type="checkbox" name="is_current" id="session-current" value="true">
+            <span class="checkmark"></span>
+            Set as current session
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Session</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Session Modal -->
+  <div class="modal" id="modal-edit-session" role="dialog" aria-labelledby="modal-edit-session-title" aria-modal="true">
+    <div class="modal-backdrop" tabindex="-1"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-edit-session-title">Edit Session</h2>
+        <button class="modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form action="/admin/sessions/edit/" method="POST" class="modal-body" id="form-edit-session">
+        <input type="hidden" name="id" id="edit-session-id">
+        <input type="hidden" name="university_id" id="edit-session-uni-id">
+        <div class="form-group">
+          <label for="edit-session-name">Name *</label>
+          <input type="text" id="edit-session-name" name="name" required maxlength="50">
+        </div>
+        <div class="form-group">
+          <label for="edit-session-slug">Slug *</label>
+          <input type="text" id="edit-session-slug" name="slug" required maxlength="30" pattern="[a-z0-9-]+">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-session-start">Start Date</label>
+            <input type="date" id="edit-session-start" name="start_date">
+          </div>
+          <div class="form-group">
+            <label for="edit-session-end">End Date</label>
+            <input type="date" id="edit-session-end" name="end_date">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="is_current" id="edit-session-current" value="true">
+              <span class="checkmark"></span>
+              Current
+            </label>
+          </div>
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="is_active" id="edit-session-active" value="true">
+              <span class="checkmark"></span>
+              Active
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('click', e => {
+      const editBtn = e.target.closest('[data-modal="#modal-edit-session"]');
+      if (editBtn) {
+        const session = JSON.parse(editBtn.dataset.session);
+        document.getElementById('edit-session-id').value = session.id;
+        document.getElementById('edit-session-uni-id').value = session.university_id;
+        document.getElementById('edit-session-name').value = session.name;
+        document.getElementById('edit-session-slug').value = session.slug;
+        document.getElementById('edit-session-start').value = session.start_date ? session.start_date.split('T')[0] : '';
+        document.getElementById('edit-session-end').value = session.end_date ? session.end_date.split('T')[0] : '';
+        document.getElementById('edit-session-current').checked = session.is_current;
+        document.getElementById('edit-session-active').checked = session.is_active;
+        document.getElementById('form-edit-session').action = '/admin/sessions/edit/' + session.id;
+      }
+    });
+
+    document.querySelectorAll('[data-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelector(btn.dataset.modal).classList.add('open');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+    document.querySelectorAll('.modal-close, .modal-backdrop').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+        document.body.style.overflow = '';
+      });
+    });
+  </script>
+</body>
+</html>
