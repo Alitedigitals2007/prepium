@@ -1319,4 +1319,47 @@ router.get('/search', isAuth, async (req, res) => {
 });
 
 
+
+// ==================== Forums ====================
+router.get('/forums', isAuth, async (req, res) => {
+    try {
+        const uid = req.session.user.id;
+        const forumId = parseInt(req.query.forum, 10) || null;
+        let selectedForum = null;
+        let posts = [];
+        if (forumId) {
+            const fr = await pool.query('SELECT * FROM forums WHERE id = $1 AND is_archived = false', [forumId]);
+            selectedForum = fr.rows[0] || null;
+            if (selectedForum) {
+                const pr = await pool.query(
+                    `SELECT p.*, u.fullname AS author_name,
+                            (SELECT COUNT(*) FROM forum_replies r WHERE r.post_id = p.id) AS reply_count
+                     FROM forum_posts p LEFT JOIN users u ON u.id = p.user_id
+                     WHERE p.forum_id = $1 AND p.parent_id IS NULL
+                     ORDER BY p.is_pinned DESC, p.last_activity_at DESC NULLS LAST, p.created_at DESC LIMIT 50`, [forumId]);
+                posts = pr.rows;
+            }
+        }
+        const forumsRes = await pool.query(
+            `SELECT f.*, (SELECT COUNT(*) FROM forum_posts p WHERE p.forum_id = f.id) AS post_count
+             FROM forums f WHERE f.is_archived = false ORDER BY f.name`);
+        res.render('forums', { user: req.session.user, forums: forumsRes.rows, selectedForum, posts });
+    } catch (err) { pageError(res, err); }
+});
+
+router.post('/forums/:id/posts', isAuth, async (req, res) => {
+    try {
+        const forumId = parseInt(req.params.id, 10);
+        const title = String(req.body.title || '').trim().slice(0, 200);
+        const body = String(req.body.body || '').trim().slice(0, 4000);
+        if (!forumId || !title || !body) return res.status(400).send('Title and message are required.');
+        const fr = await pool.query('SELECT id FROM forums WHERE id = $1 AND is_archived = false', [forumId]);
+        if (!fr.rows.length) return res.status(404).send('Forum not found');
+        await pool.query('INSERT INTO forum_posts (forum_id, user_id, title, body, content, is_approved) VALUES ($1,$2,$3,$4,$4,true)',
+            [forumId, req.session.user.id, title, body]);
+        res.redirect('/forums?forum=' + forumId);
+    } catch (err) { pageError(res, err); }
+});
+
+
 module.exports = router;

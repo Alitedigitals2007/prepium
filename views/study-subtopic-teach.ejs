@@ -1,5 +1,6 @@
 <%- include('partials/head', { title: subtopic.title + ' — ' + teachModeLabel(teachMode) + ' | AI Tutor', user }) %>
 <body class="page-study page-subtopic-teach">
+  <%- include('partials/theme-toggle') %>
   <%- include('partials/sidebar', { user, active: 'study' }) %>
   <%- include('partials/mobile-nav', { user, active: 'ai-tutor' }) %>
 

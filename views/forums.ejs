@@ -1,0 +1,77 @@
+<%- include('partials/head', { title: 'Prepium — Forums', user }) %>
+<body class="page-forums">
+  <%- include('partials/theme-toggle') %>
+  <%- include('partials/sidebar', { user, active: 'forums' }) %>
+  <%- include('partials/mobile-nav', { user, active: 'forums' }) %>
+
+  <div class="app-shell">
+    <div class="page-header">
+      <div>
+        <h1><i class="fas fa-comments" aria-hidden="true"></i> Forums</h1>
+        <p>Course discussions and study groups</p>
+      </div>
+    </div>
+
+    <div class="page-sections">
+      <% if (selectedForum) { %>
+        <section class="card" aria-labelledby="forum-title">
+          <h2 id="forum-title"><%= selectedForum.name %></h2>
+          <% if (selectedForum.description) { %><p class="muted"><%= selectedForum.description %></p><% } %>
+          <p><a href="/forums" class="section-link"><i class="fas fa-arrow-left" aria-hidden="true"></i> All forums</a></p>
+
+          <% if (posts.length) { %>
+            <ul class="forum-posts">
+              <% posts.forEach(function (p) { %>
+                <li class="forum-post">
+                  <div class="forum-post-main">
+                    <strong><%= p.title %></strong>
+                    <p><%= String(p.body || p.content || '').slice(0, 220) %></p>
+                    <small class="muted">by <%= p.author_name || 'Student' %> · <%= new Date(p.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) %> · <%= p.reply_count || 0 %> repl<%= p.reply_count == 1 ? 'y' : 'ies' %></small>
+                  </div>
+                </li>
+              <% }); %>
+            </ul>
+          <% } else { %>
+            <p class="empty-state">No posts yet in this forum. Start the discussion below.</p>
+          <% } %>
+
+          <form method="post" action="/forums/<%= selectedForum.id %>/posts" class="form-stack forum-new-post">
+            <label>Title
+              <input type="text" name="title" required maxlength="200" placeholder="Post title">
+            </label>
+            <label>Message
+              <textarea name="body" rows="3" required maxlength="4000" placeholder="Write your post…"></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary">Post to forum</button>
+          </form>
+        </section>
+      <% } else { %>
+        <section aria-labelledby="forums-title">
+          <h2 id="forums-title" class="visually-hidden">Forum list</h2>
+          <% if (forums.length) { %>
+            <ul class="forum-list">
+              <% forums.forEach(function (f) { %>
+                <li>
+                  <a href="/forums?forum=<%= f.id %>" class="card forum-row">
+                    <span class="forum-row-icon"><i class="fas <%= f.icon || 'fa-comments' %>" aria-hidden="true"></i></span>
+                    <span class="forum-row-main">
+                      <strong><%= f.name %></strong>
+                      <% if (f.description) { %><small class="muted"><%= f.description %></small><% } %>
+                      <small class="muted"><%= f.post_count || 0 %> post(s)<% if (f.category) { %> · <%= f.category %><% } %></small>
+                    </span>
+                    <i class="fas fa-chevron-right forum-row-chev" aria-hidden="true"></i>
+                  </a>
+                </li>
+              <% }); %>
+            </ul>
+          <% } else { %>
+            <div class="card empty-state">
+              <p>No forums yet. Check back soon — course discussion groups will appear here.</p>
+            </div>
+          <% } %>
+        </section>
+      <% } %>
+    </div>
+  </div>
+</body>
+</html>

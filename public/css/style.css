@@ -2592,9 +2592,9 @@ body.page-home .hero-stats { display: flex; gap: 1.5rem; flex-wrap: wrap; }
 .ev-goal .ev-dot, .ev-dot.ev-goal { background: var(--warning); }
 .calendar-legend { list-style: none; display: flex; gap: 1rem; flex-wrap: wrap; margin: 0.75rem 0 0; padding: 0; font-size: 0.82rem; color: var(--text-secondary); }
 .calendar-legend li { display: flex; align-items: center; gap: 0.35rem; }
-.xsp-balance-card { background: var(--brand-gradient); color: #fff; }
-.xsp-balance-card h2, .xsp-balance-card .muted { color: #fff; opacity: 0.92; }
-.xsp-balance { font-size: 2rem; margin: 0.25rem 0; }
+.xsp-balance-card { background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.xsp-balance-card h2 { color: var(--text-primary); }
+.xsp-balance { font-size: 2rem; margin: 0.25rem 0; color: var(--brand); font-weight: 800; }
 .xsp-withdraw { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.75rem; }
 .xsp-missions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .xsp-mission { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.85rem 0; border-bottom: 1px solid var(--border); }
@@ -2748,3 +2748,15 @@ body.page-home .hero-content { max-width: 720px; }
     .auth-header h1 { font-size: 1.45rem; }
     .auth-logo { margin-bottom: 1.75rem; }
 }
+
+/* ===== Forums page (original design tokens) ===== */
+body.page-forums .forum-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+body.page-forums .forum-row { display: flex; align-items: center; gap: 0.85rem; text-decoration: none; color: var(--text-primary); }
+body.page-forums .forum-row-icon { width: 44px; height: 44px; border-radius: 14px; background: var(--brand-light); color: var(--brand); display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0; }
+body.page-forums .forum-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+body.page-forums .forum-row-chev { color: var(--text-muted); }
+body.page-forums .forum-posts { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; }
+body.page-forums .forum-post { padding: 0.7rem 0; border-bottom: 1px solid var(--border); }
+body.page-forums .forum-post:last-child { border-bottom: none; }
+body.page-forums .forum-post-main p { margin: 0.25rem 0; color: var(--text-secondary); line-height: 1.55; }
+body.page-forums .forum-new-post { border-top: 1px solid var(--border); padding-top: 1rem; }
