@@ -179,6 +179,55 @@ router.get('/study/quizzes', isAuth, async (req, res) => {
     } catch (err) { pageError(res, err); }
 });
 
+
+// Call History
+router.get('/call-history', isAuth, async (req, res) => {
+    try {
+        const uid = req.session.user.id;
+        const callType = (req.query.type || '').toString();
+        const callStatus = (req.query.status || '').toString();
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const perPage = 20;
+        const params = [uid];
+        let where = 'WHERE (caller_id = $1 OR callee_id = $1)';
+        if (callType) { params.push(callType); where += ` AND call_type = ${params.length}`; }
+        if (callStatus) { params.push(callStatus); where += ` AND status = ${params.length}`; }
+
+        const [calls, count] = await Promise.all([
+            pool.query(`
+                SELECT ch.*, 
+                       CASE WHEN ch.caller_id = $1 THEN ch.callee_id ELSE ch.caller_id END AS other_id,
+                       CASE WHEN ch.caller_id = $1 THEN 'outgoing' ELSE 'incoming' END AS direction
+                FROM call_history ch
+                ${where}
+                ORDER BY ch.started_at DESC NULLS LAST
+                LIMIT ${perPage} OFFSET ${(page - 1) * perPage}
+            `, params),
+            pool.query(`SELECT COUNT(*) FROM call_history ${where}`, params)
+        ]);
+        const total = parseInt(count.rows[0].count, 10) || 0;
+        // Fetch other user names
+        const otherIds = [...new Set(calls.rows.map(c => c.other_id).filter(Boolean))];
+        let nameMap = {};
+        if (otherIds.length) {
+            const users = await pool.query('SELECT id, fullname FROM users WHERE id = ANY($1)', [otherIds]);
+            nameMap = Object.fromEntries(users.rows.map(u => [u.id, u.fullname]));
+        }
+        const callsWithNames = calls.rows.map(c => ({
+            ...c,
+            other_name: nameMap[c.other_id] || 'Unknown',
+            direction: c.caller_id === uid ? 'outgoing' : 'incoming'
+        }));
+        res.render('call-history', {
+            user: req.session.user,
+            calls: callsWithNames,
+            callType,
+            callStatus,
+            nextPage: page * perPage < total ? page + 1 : null
+        });
+    } catch (err) { pageError(res, err); }
+});
+
 // ==================== Settings ====================
 
 router.get('/settings', isAuth, (req, res) => res.redirect('/settings/profile'));

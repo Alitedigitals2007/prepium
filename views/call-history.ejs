@@ -1,0 +1,127 @@
+<%- include('partials/head', { title: 'Call History', user }) %>
+<body class="page-call-history">
+  <%- include('partials/sidebar', { user, active: 'chat' }) %>
+  <%- include('partials/mobile-nav', { user, active: 'chat' }) %>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title">
+          <a href="/chat" class="breadcrumb-link">
+            <i class="fas fa-comments" aria-hidden="true"></i> Chat
+          </a>
+          <i class="fa fa-chevron-right breadcrumb-sep" aria-hidden="true"></i>
+          <span>Call History</span>
+        </h1>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <div class="page-header">
+        <h2><i class="fas fa-phone-alt" aria-hidden="true"></i> Call History</h2>
+        <p class="text-muted">Your recent voice and video calls</p>
+      </div>
+
+      <div class="filters-bar">
+        <form class="filters-form" method="GET">
+          <div class="form-group">
+            <select name="type" aria-label="Filter by call type" onchange="this.form.submit()">
+              <option value="" <%= callType === '' ? 'selected' : '' %>>All Types</option>
+              <option value="video" <%= callType === 'video' ? 'selected' : '' %>>Video Calls</option>
+              <option value="audio" <%= callType === 'audio' ? 'selected' : '' %>>Voice Calls</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <select name="status" aria-label="Filter by status" onchange="this.form.submit()">
+              <option value="" <%= callStatus === '' ? 'selected' : '' %>>All Status</option>
+              <option value="ended" <%= callStatus === 'ended' ? 'selected' : '' %>>Completed</option>
+              <option value="missed" <%= callStatus === 'missed' ? 'selected' : '' %>>Missed</option>
+              <option value="declined" <%= callStatus === 'declined' ? 'selected' : '' %>>Declined</option>
+              <option value="busy" <%= callStatus === 'busy' ? 'selected' : '' %>>Busy</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-secondary">Filter</button>
+          <a href="/call-history" class="btn btn-secondary">Clear</a>
+        </form>
+      </div>
+
+      <% if (calls.length === 0) { %>
+        <div class="empty-state">
+          <i class="fas fa-phone-slash" aria-hidden="true"></i>
+          <h3>No calls yet</h3>
+          <p>Start a voice or video call from a conversation to see history here</p>
+          <a href="/chat" class="btn btn-primary">
+            <i class="fas fa-comments" aria-hidden="true"></i> Go to Chat
+          </a>
+        </div>
+      <% } else { %>
+        <div class="call-history-list">
+          <% calls.forEach(call => { %>
+            <article class="call-history-card <%= call.call_type %> <%= call.status %>" data-call-id="<%= call.id %>">
+              <div class="call-header">
+                <div class="call-avatar" style="background: <%= avatarColor(call.other_id) %>">
+                  <i class="fas <%= call.call_type === 'video' ? 'fa-video' : 'fa-phone' %>" aria-hidden="true"></i>
+                </div>
+                <div class="call-info">
+                  <div class="call-name-row">
+                    <strong><%= call.other_name %></strong>
+                    <span class="call-type-badge <%= call.call_type %>"><%= call.call_type %></span>
+                    <span class="call-status-badge <%= call.status %>"><%= call.status %></span>
+                  </div>
+                  <div class="call-meta">
+                    <span><%= formatDate(call.started_at) %></span>
+                    <% if (call.duration_seconds > 0) { %>
+                      <span><%= formatDuration(call.duration_seconds) %></span>
+                    <% } %>
+                  </div>
+                </div>
+              </div>
+              <div class="call-direction">
+                <% if (call.direction === 'outgoing') { %>
+                  <i class="fas fa-arrow-up" aria-hidden="true"></i> Outgoing
+                <% } else { %>
+                  <i class="fas fa-arrow-down" aria-hidden="true"></i> Incoming
+                <% } %>
+              </div>
+            </article>
+          <% }) %>
+        </div>
+
+        <% if (nextPage) { %>
+          <div class="load-more-wrap">
+            <button class="btn btn-secondary" data-action="load-more" data-page="<%= nextPage %>">
+              <i class="fas fa-chevron-down" aria-hidden="true"></i> Load More
+            </button>
+          </div>
+        <% } %>
+      <% } %>
+    </div>
+  </main>
+
+  <script>
+    const avatarColors = [
+      '#2563eb', '#7c3aed', '#db2777', '#059669', '#dc2626',
+      '#ea580c', '#0891b2', '#65a30d', '#9333ea', '#f97316'
+    ];
+    function avatarColor(id) { return avatarColors[(id || 0) % avatarColors.length]; }
+    function formatDate(str) {
+      const d = new Date(str);
+      return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+    function formatDuration(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    document.querySelectorAll('[data-action="load-more"]').forEach(btn => {
+      btn.addEventListener('click', function() {
+        const page = this.dataset.page;
+        const url = new URL(window.location.href);
+        url.searchParams.set('page', page);
+        window.location.href = url.toString();
+      });
+    });
+  </script>
+</body>
+</html>
